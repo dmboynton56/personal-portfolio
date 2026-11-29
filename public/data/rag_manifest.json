@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-22T13:44:41.528Z",
+  "generatedAt": "2026-11-29T14:42:17.954Z",
   "chunks": [
     {
       "id": "docs/chatbot-verification.md#0",
@@ -455,7 +455,7 @@
     {
       "id": "docs/project-knowledge/evidence-register.md#3",
       "source": "docs/project-knowledge/evidence-register.md",
-      "charCount": 3608
+      "charCount": 3606
     },
     {
       "id": "docs/project-knowledge/evidence-register.md#4",
@@ -1410,7 +1410,7 @@
     {
       "id": "docs/project-knowledge/sports-edge/sync-state.md#1",
       "source": "docs/project-knowledge/sports-edge/sync-state.md",
-      "charCount": 171
+      "charCount": 176
     },
     {
       "id": "docs/project-knowledge/sports-edge/sync-state.md#2",
@@ -1420,7 +1420,7 @@
     {
       "id": "docs/project-knowledge/sports-edge/sync-state.md#3",
       "source": "docs/project-knowledge/sports-edge/sync-state.md",
-      "charCount": 138
+      "charCount": 136
     },
     {
       "id": "docs/project-knowledge/sports-edge/sync-state.md#4",
