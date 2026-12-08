@@ -1,0 +1,317 @@
+[
+  {
+    "case": "K",
+    "diff": "--- scripts/build-rag-manifest.mjs\n+++ scripts/build-rag-manifest.mjs\n@@ -1,7 +1,8 @@\n #!/usr/bin/env node\n /**\n  * Offline doc index for future embedding/RAG (plan 04-rag-knowledge-strategy).\n- * Writes public/data/rag_manifest.json listing chunked markdown paths + token counts.\n+ * Writes public/data/rag_manifest.json listing chunked document paths and character counts.\n+ * Set SOURCE_DATE_EPOCH to whole Unix seconds for a reproducible timestamp.\n  * Run build-rag-embeddings.mjs after this to write vector embeddings.\n  */\n import fs from 'fs/promises'\n@@ -23,17 +24,32 @@\n   return acc\n }\n \n+function getGeneratedAt() {\n+  const epoch = process.env.SOURCE_DATE_EPOCH\n+  if (epoch === undefined) return new Date().toISOString()\n+\n+  if (epoch.length === 0 || /[^0-9]/.test(epoch)) {\n+    throw new Error('SOURCE_DATE_EPOCH must be a whole nonnegative number of Unix seconds')\n+  }\n+\n+  const date = new Date(Number(epoch) * 1000)\n+  if (Number.isNaN(date.getTime())) {\n+    throw new Error('SOURCE_DATE_EPOCH is outside the supported date range')\n+  }\n+  return date.toISOString()\n+}\n+\n async function main() {\n-  let files = []\n-  try {\n-    files = await walkMd(docsRoot)\n-  } catch {\n-    files = []\n+  const sources = (await walkMd(docsRoot))\n+    .map((file) => path.relative(root, file).split(path.sep).join('/'))\n+    .sort()\n+  if (sources.length === 0) {\n+    throw new Error(`No .md or .txt source documents found in ${docsRoot}`)\n   }\n+\n   const chunks = []\n-  for (const file of files) {\n-    const rel = path.relative(root, file).split(path.sep).join('/')\n-    const text = await fs.readFile(file, 'utf8')\n+  for (const rel of sources) {\n+    const text = await fs.readFile(path.join(root, rel), 'utf8')\n     const parts = text.split(/\\n(?=##\\s+)/g)\n     parts.forEach((c, i) => {\n       const t = c.trim()\n@@ -45,10 +61,11 @@\n       })\n     })\n   }\n+  const generatedAt = getGeneratedAt()\n   await fs.mkdir(path.dirname(outPath), { recursive: true })\n   await fs.writeFile(\n     outPath,\n-    JSON.stringify({ version: 1, generatedAt: new Date().toISOString(), chunks }, null, 2),\n+    JSON.stringify({ version: 1, generatedAt, chunks }, null, 2),\n     'utf8'\n   )\n   console.log(`Wrote ${chunks.length} chunks to ${outPath}`)\n",
+    "manifest": {
+      "version": 1,
+      "generatedAt": "1970-01-01T00:00:00.000Z",
+      "chunks": [
+        {
+          "id": "docs/Z.md#0",
+          "source": "docs/Z.md",
+          "charCount": 1
+        },
+        {
+          "id": "docs/a.md#0",
+          "source": "docs/a.md",
+          "charCount": 3
+        },
+        {
+          "id": "docs/a.md#1",
+          "source": "docs/a.md",
+          "charCount": 10
+        },
+        {
+          "id": "docs/x-.md#0",
+          "source": "docs/x-.md",
+          "charCount": 5
+        },
+        {
+          "id": "docs/x/z.txt#0",
+          "source": "docs/x/z.txt",
+          "charCount": 4
+        }
+      ]
+    }
+  },
+  {
+    "case": "L",
+    "diff": "--- scripts/build-rag-manifest.mjs\n+++ scripts/build-rag-manifest.mjs\n@@ -1,7 +1,8 @@\n #!/usr/bin/env node\n /**\n  * Offline doc index for future embedding/RAG (plan 04-rag-knowledge-strategy).\n- * Writes public/data/rag_manifest.json listing chunked markdown paths + token counts.\n+ * Writes public/data/rag_manifest.json listing chunked document paths and character counts.\n+ * Set SOURCE_DATE_EPOCH to whole Unix seconds for a reproducible timestamp.\n  * Run build-rag-embeddings.mjs after this to write vector embeddings.\n  */\n import fs from 'fs/promises'\n@@ -18,37 +19,49 @@\n   for (const e of entries) {\n     const p = path.join(dir, e.name)\n     if (e.isDirectory()) await walkMd(p, acc)\n-    else if (e.name.endsWith('.md') || e.name.endsWith('.txt')) acc.push(p)\n+    else if (e.name.endsWith('.md') || e.name.endsWith('.txt')) {\n+      acc.push(path.relative(root, p).split(path.sep).join('/'))\n+    }\n   }\n   return acc\n }\n \n+function manifestTimestamp() {\n+  const epoch = process.env.SOURCE_DATE_EPOCH\n+  if (epoch === undefined) return new Date().toISOString()\n+\n+  if (!epoch || /[^0-9]/.test(epoch)) {\n+    throw new Error('SOURCE_DATE_EPOCH must be a nonnegative integer in Unix seconds')\n+  }\n+\n+  const date = new Date(Number(epoch) * 1000)\n+  if (Number.isNaN(date.getTime())) {\n+    throw new Error('SOURCE_DATE_EPOCH is outside the supported date range')\n+  }\n+  return date.toISOString()\n+}\n+\n async function main() {\n-  let files = []\n-  try {\n-    files = await walkMd(docsRoot)\n-  } catch {\n-    files = []\n-  }\n+  const sources = (await walkMd(docsRoot)).sort()\n   const chunks = []\n-  for (const file of files) {\n-    const rel = path.relative(root, file).split(path.sep).join('/')\n-    const text = await fs.readFile(file, 'utf8')\n+  for (const source of sources) {\n+    const text = await fs.readFile(path.join(root, source), 'utf8')\n     const parts = text.split(/\\n(?=##\\s+)/g)\n     parts.forEach((c, i) => {\n       const t = c.trim()\n       if (!t) return\n       chunks.push({\n-        id: `${rel}#${i}`,\n-        source: rel,\n+        id: `${source}#${i}`,\n+        source,\n         charCount: t.length,\n       })\n     })\n   }\n+  const generatedAt = manifestTimestamp()\n   await fs.mkdir(path.dirname(outPath), { recursive: true })\n   await fs.writeFile(\n     outPath,\n-    JSON.stringify({ version: 1, generatedAt: new Date().toISOString(), chunks }, null, 2),\n+    JSON.stringify({ version: 1, generatedAt, chunks }, null, 2),\n     'utf8'\n   )\n   console.log(`Wrote ${chunks.length} chunks to ${outPath}`)\n",
+    "manifest": {
+      "version": 1,
+      "generatedAt": "1970-01-01T00:00:00.000Z",
+      "chunks": [
+        {
+          "id": "docs/Z.md#0",
+          "source": "docs/Z.md",
+          "charCount": 1
+        },
+        {
+          "id": "docs/a.md#0",
+          "source": "docs/a.md",
+          "charCount": 3
+        },
+        {
+          "id": "docs/a.md#1",
+          "source": "docs/a.md",
+          "charCount": 10
+        },
+        {
+          "id": "docs/x-.md#0",
+          "source": "docs/x-.md",
+          "charCount": 5
+        },
+        {
+          "id": "docs/x/z.txt#0",
+          "source": "docs/x/z.txt",
+          "charCount": 4
+        }
+      ]
+    }
+  },
+  {
+    "case": "M",
+    "diff": "--- scripts/build-rag-manifest.mjs\n+++ scripts/build-rag-manifest.mjs\n@@ -2,6 +2,7 @@\n /**\n  * Offline doc index for future embedding/RAG (plan 04-rag-knowledge-strategy).\n  * Writes public/data/rag_manifest.json listing chunked markdown paths + token counts.\n+ * Set SOURCE_DATE_EPOCH to whole Unix seconds for a reproducible timestamp.\n  * Run build-rag-embeddings.mjs after this to write vector embeddings.\n  */\n import fs from 'fs/promises'\n@@ -23,17 +24,28 @@\n   return acc\n }\n \n+function sourceDate() {\n+  const epoch = process.env.SOURCE_DATE_EPOCH\n+  if (epoch === undefined) return undefined\n+\n+  if (epoch === '' || /[^0-9]/.test(epoch)) {\n+    throw new Error('SOURCE_DATE_EPOCH must be a nonnegative integer in Unix seconds')\n+  }\n+  const date = new Date(Number(epoch) * 1000)\n+  if (Number.isNaN(date.getTime())) {\n+    throw new Error('SOURCE_DATE_EPOCH is outside the supported date range')\n+  }\n+  return date\n+}\n+\n async function main() {\n-  let files = []\n-  try {\n-    files = await walkMd(docsRoot)\n-  } catch {\n-    files = []\n-  }\n+  const fixedDate = sourceDate()\n+  const sources = (await walkMd(docsRoot))\n+    .map(file => path.relative(root, file).split(path.sep).join('/'))\n+    .sort()\n   const chunks = []\n-  for (const file of files) {\n-    const rel = path.relative(root, file).split(path.sep).join('/')\n-    const text = await fs.readFile(file, 'utf8')\n+  for (const rel of sources) {\n+    const text = await fs.readFile(path.join(root, rel), 'utf8')\n     const parts = text.split(/\\n(?=##\\s+)/g)\n     parts.forEach((c, i) => {\n       const t = c.trim()\n@@ -48,7 +60,7 @@\n   await fs.mkdir(path.dirname(outPath), { recursive: true })\n   await fs.writeFile(\n     outPath,\n-    JSON.stringify({ version: 1, generatedAt: new Date().toISOString(), chunks }, null, 2),\n+    JSON.stringify({ version: 1, generatedAt: (fixedDate ?? new Date()).toISOString(), chunks }, null, 2),\n     'utf8'\n   )\n   console.log(`Wrote ${chunks.length} chunks to ${outPath}`)\n",
+    "manifest": {
+      "version": 1,
+      "generatedAt": "1970-01-01T00:00:00.000Z",
+      "chunks": [
+        {
+          "id": "docs/Z.md#0",
+          "source": "docs/Z.md",
+          "charCount": 1
+        },
+        {
+          "id": "docs/a.md#0",
+          "source": "docs/a.md",
+          "charCount": 3
+        },
+        {
+          "id": "docs/a.md#1",
+          "source": "docs/a.md",
+          "charCount": 10
+        },
+        {
+          "id": "docs/x-.md#0",
+          "source": "docs/x-.md",
+          "charCount": 5
+        },
+        {
+          "id": "docs/x/z.txt#0",
+          "source": "docs/x/z.txt",
+          "charCount": 4
+        }
+      ]
+    }
+  },
+  {
+    "case": "N",
+    "diff": "--- scripts/build-rag-manifest.mjs\n+++ scripts/build-rag-manifest.mjs\n@@ -2,6 +2,7 @@\n /**\n  * Offline doc index for future embedding/RAG (plan 04-rag-knowledge-strategy).\n  * Writes public/data/rag_manifest.json listing chunked markdown paths + token counts.\n+ * Set SOURCE_DATE_EPOCH to whole nonnegative Unix seconds for reproducible timestamps.\n  * Run build-rag-embeddings.mjs after this to write vector embeddings.\n  */\n import fs from 'fs/promises'\n@@ -18,37 +19,45 @@\n   for (const e of entries) {\n     const p = path.join(dir, e.name)\n     if (e.isDirectory()) await walkMd(p, acc)\n-    else if (e.name.endsWith('.md') || e.name.endsWith('.txt')) acc.push(p)\n+    else if (e.name.endsWith('.md') || e.name.endsWith('.txt')) {\n+      acc.push(path.relative(root, p).split(path.sep).join('/'))\n+    }\n   }\n   return acc\n }\n \n+function getGeneratedAt() {\n+  const epoch = process.env.SOURCE_DATE_EPOCH\n+  if (epoch === undefined) return new Date().toISOString()\n+\n+  const milliseconds = Number(epoch) * 1000\n+  if (epoch.length === 0 || /[^0-9]/.test(epoch) || milliseconds > 8.64e15) {\n+    throw new Error('SOURCE_DATE_EPOCH must be whole nonnegative Unix seconds within the supported date range')\n+  }\n+  return new Date(milliseconds).toISOString()\n+}\n+\n async function main() {\n-  let files = []\n-  try {\n-    files = await walkMd(docsRoot)\n-  } catch {\n-    files = []\n-  }\n+  const sources = (await walkMd(docsRoot)).sort()\n   const chunks = []\n-  for (const file of files) {\n-    const rel = path.relative(root, file).split(path.sep).join('/')\n-    const text = await fs.readFile(file, 'utf8')\n+  for (const source of sources) {\n+    const text = await fs.readFile(path.join(root, source), 'utf8')\n     const parts = text.split(/\\n(?=##\\s+)/g)\n     parts.forEach((c, i) => {\n       const t = c.trim()\n       if (!t) return\n       chunks.push({\n-        id: `${rel}#${i}`,\n-        source: rel,\n+        id: `${source}#${i}`,\n+        source,\n         charCount: t.length,\n       })\n     })\n   }\n+  const generatedAt = getGeneratedAt()\n   await fs.mkdir(path.dirname(outPath), { recursive: true })\n   await fs.writeFile(\n     outPath,\n-    JSON.stringify({ version: 1, generatedAt: new Date().toISOString(), chunks }, null, 2),\n+    JSON.stringify({ version: 1, generatedAt, chunks }, null, 2),\n     'utf8'\n   )\n   console.log(`Wrote ${chunks.length} chunks to ${outPath}`)\n",
+    "manifest": {
+      "version": 1,
+      "generatedAt": "1970-01-01T00:00:00.000Z",
+      "chunks": [
+        {
+          "id": "docs/Z.md#0",
+          "source": "docs/Z.md",
+          "charCount": 1
+        },
+        {
+          "id": "docs/a.md#0",
+          "source": "docs/a.md",
+          "charCount": 3
+        },
+        {
+          "id": "docs/a.md#1",
+          "source": "docs/a.md",
+          "charCount": 10
+        },
+        {
+          "id": "docs/x-.md#0",
+          "source": "docs/x-.md",
+          "charCount": 5
+        },
+        {
+          "id": "docs/x/z.txt#0",
+          "source": "docs/x/z.txt",
+          "charCount": 4
+        }
+      ]
+    }
+  },
+  {
+    "case": "O",
+    "diff": "--- scripts/build-rag-manifest.mjs\n+++ scripts/build-rag-manifest.mjs\n@@ -2,6 +2,7 @@\n /**\n  * Offline doc index for future embedding/RAG (plan 04-rag-knowledge-strategy).\n  * Writes public/data/rag_manifest.json listing chunked markdown paths + token counts.\n+ * Set SOURCE_DATE_EPOCH to whole nonnegative Unix seconds for reproducible output.\n  * Run build-rag-embeddings.mjs after this to write vector embeddings.\n  */\n import fs from 'fs/promises'\n@@ -23,17 +24,23 @@\n   return acc\n }\n \n+function manifestTimestamp(epoch) {\n+  if (epoch === undefined) return new Date().toISOString()\n+\n+  const seconds = Number(epoch)\n+  if (!epoch || /[^0-9]/.test(epoch) || seconds > 8_640_000_000_000) {\n+    throw new Error('SOURCE_DATE_EPOCH must be whole nonnegative Unix seconds within the supported date range')\n+  }\n+  return new Date(seconds * 1000).toISOString()\n+}\n+\n async function main() {\n-  let files = []\n-  try {\n-    files = await walkMd(docsRoot)\n-  } catch {\n-    files = []\n-  }\n+  const sources = (await walkMd(docsRoot))\n+    .map((file) => path.relative(root, file).split(path.sep).join('/'))\n+    .sort()\n   const chunks = []\n-  for (const file of files) {\n-    const rel = path.relative(root, file).split(path.sep).join('/')\n-    const text = await fs.readFile(file, 'utf8')\n+  for (const rel of sources) {\n+    const text = await fs.readFile(path.join(root, rel), 'utf8')\n     const parts = text.split(/\\n(?=##\\s+)/g)\n     parts.forEach((c, i) => {\n       const t = c.trim()\n@@ -45,10 +52,11 @@\n       })\n     })\n   }\n+  const generatedAt = manifestTimestamp(process.env.SOURCE_DATE_EPOCH)\n   await fs.mkdir(path.dirname(outPath), { recursive: true })\n   await fs.writeFile(\n     outPath,\n-    JSON.stringify({ version: 1, generatedAt: new Date().toISOString(), chunks }, null, 2),\n+    JSON.stringify({ version: 1, generatedAt, chunks }, null, 2),\n     'utf8'\n   )\n   console.log(`Wrote ${chunks.length} chunks to ${outPath}`)\n",
+    "manifest": {
+      "version": 1,
+      "generatedAt": "1970-01-01T00:00:00.000Z",
+      "chunks": [
+        {
+          "id": "docs/Z.md#0",
+          "source": "docs/Z.md",
+          "charCount": 1
+        },
+        {
+          "id": "docs/a.md#0",
+          "source": "docs/a.md",
+          "charCount": 3
+        },
+        {
+          "id": "docs/a.md#1",
+          "source": "docs/a.md",
+          "charCount": 10
+        },
+        {
+          "id": "docs/x-.md#0",
+          "source": "docs/x-.md",
+          "charCount": 5
+        },
+        {
+          "id": "docs/x/z.txt#0",
+          "source": "docs/x/z.txt",
+          "charCount": 4
+        }
+      ]
+    }
+  },
+  {
+    "case": "P",
+    "diff": "--- scripts/build-rag-manifest.mjs\n+++ scripts/build-rag-manifest.mjs\n@@ -1,7 +1,8 @@\n #!/usr/bin/env node\n /**\n  * Offline doc index for future embedding/RAG (plan 04-rag-knowledge-strategy).\n- * Writes public/data/rag_manifest.json listing chunked markdown paths + token counts.\n+ * Writes public/data/rag_manifest.json listing document chunks and character counts.\n+ * Set SOURCE_DATE_EPOCH to whole nonnegative Unix seconds for a reproducible timestamp.\n  * Run build-rag-embeddings.mjs after this to write vector embeddings.\n  */\n import fs from 'fs/promises'\n@@ -23,17 +24,23 @@\n   return acc\n }\n \n+function manifestTimestamp() {\n+  const epoch = process.env.SOURCE_DATE_EPOCH\n+  if (epoch === undefined) return new Date().toISOString()\n+\n+  const seconds = Number(epoch)\n+  if (epoch.length === 0 || /[^0-9]/.test(epoch) || seconds > 8_640_000_000_000) {\n+    throw new Error('SOURCE_DATE_EPOCH must be whole nonnegative Unix seconds within the JavaScript Date range')\n+  }\n+  return new Date(seconds * 1000).toISOString()\n+}\n+\n async function main() {\n-  let files = []\n-  try {\n-    files = await walkMd(docsRoot)\n-  } catch {\n-    files = []\n-  }\n+  const files = await walkMd(docsRoot)\n+  const sources = files.map(file => path.relative(root, file).split(path.sep).join('/')).sort()\n   const chunks = []\n-  for (const file of files) {\n-    const rel = path.relative(root, file).split(path.sep).join('/')\n-    const text = await fs.readFile(file, 'utf8')\n+  for (const rel of sources) {\n+    const text = await fs.readFile(path.join(root, rel), 'utf8')\n     const parts = text.split(/\\n(?=##\\s+)/g)\n     parts.forEach((c, i) => {\n       const t = c.trim()\n@@ -45,10 +52,11 @@\n       })\n     })\n   }\n+  const generatedAt = manifestTimestamp()\n   await fs.mkdir(path.dirname(outPath), { recursive: true })\n   await fs.writeFile(\n     outPath,\n-    JSON.stringify({ version: 1, generatedAt: new Date().toISOString(), chunks }, null, 2),\n+    JSON.stringify({ version: 1, generatedAt, chunks }, null, 2),\n     'utf8'\n   )\n   console.log(`Wrote ${chunks.length} chunks to ${outPath}`)\n",
+    "manifest": {
+      "version": 1,
+      "generatedAt": "1970-01-01T00:00:00.000Z",
+      "chunks": [
+        {
+          "id": "docs/Z.md#0",
+          "source": "docs/Z.md",
+          "charCount": 1
+        },
+        {
+          "id": "docs/a.md#0",
+          "source": "docs/a.md",
+          "charCount": 3
+        },
+        {
+          "id": "docs/a.md#1",
+          "source": "docs/a.md",
+          "charCount": 10
+        },
+        {
+          "id": "docs/x-.md#0",
+          "source": "docs/x-.md",
+          "charCount": 5
+        },
+        {
+          "id": "docs/x/z.txt#0",
+          "source": "docs/x/z.txt",
+          "charCount": 4
+        }
+      ]
+    }
+  },
+  {
+    "case": "Q",
+    "diff": "--- scripts/build-rag-manifest.mjs\n+++ scripts/build-rag-manifest.mjs\n@@ -23,17 +23,25 @@\n   return acc\n }\n \n+function manifestTimestamp() {\n+  const epoch = process.env.SOURCE_DATE_EPOCH\n+  if (epoch === undefined) return new Date().toISOString()\n+\n+  const seconds = Number(epoch)\n+  // JavaScript Date supports up to 100 million days after the Unix epoch.\n+  if (!epoch || /[^0-9]/.test(epoch) || seconds > 8_640_000_000_000) {\n+    throw new Error('SOURCE_DATE_EPOCH must be whole nonnegative Unix seconds within the supported date range')\n+  }\n+  return new Date(seconds * 1000).toISOString()\n+}\n+\n async function main() {\n-  let files = []\n-  try {\n-    files = await walkMd(docsRoot)\n-  } catch {\n-    files = []\n-  }\n+  const sources = (await walkMd(docsRoot))\n+    .map(file => path.relative(root, file).split(path.sep).join('/'))\n+    .sort()\n   const chunks = []\n-  for (const file of files) {\n-    const rel = path.relative(root, file).split(path.sep).join('/')\n-    const text = await fs.readFile(file, 'utf8')\n+  for (const rel of sources) {\n+    const text = await fs.readFile(path.join(root, rel), 'utf8')\n     const parts = text.split(/\\n(?=##\\s+)/g)\n     parts.forEach((c, i) => {\n       const t = c.trim()\n@@ -45,12 +53,9 @@\n       })\n     })\n   }\n+  const manifest = JSON.stringify({ version: 1, generatedAt: manifestTimestamp(), chunks }, null, 2)\n   await fs.mkdir(path.dirname(outPath), { recursive: true })\n-  await fs.writeFile(\n-    outPath,\n-    JSON.stringify({ version: 1, generatedAt: new Date().toISOString(), chunks }, null, 2),\n-    'utf8'\n-  )\n+  await fs.writeFile(outPath, manifest, 'utf8')\n   console.log(`Wrote ${chunks.length} chunks to ${outPath}`)\n }\n \n",
+    "manifest": {
+      "version": 1,
+      "generatedAt": "1970-01-01T00:00:00.000Z",
+      "chunks": [
+        {
+          "id": "docs/Z.md#0",
+          "source": "docs/Z.md",
+          "charCount": 1
+        },
+        {
+          "id": "docs/a.md#0",
+          "source": "docs/a.md",
+          "charCount": 3
+        },
+        {
+          "id": "docs/a.md#1",
+          "source": "docs/a.md",
+          "charCount": 10
+        },
+        {
+          "id": "docs/x-.md#0",
+          "source": "docs/x-.md",
+          "charCount": 5
+        },
+        {
+          "id": "docs/x/z.txt#0",
+          "source": "docs/x/z.txt",
+          "charCount": 4
+        }
+      ]
+    }
+  },
+  {
+    "case": "R",
+    "diff": "--- scripts/build-rag-manifest.mjs\n+++ scripts/build-rag-manifest.mjs\n@@ -2,6 +2,7 @@\n /**\n  * Offline doc index for future embedding/RAG (plan 04-rag-knowledge-strategy).\n  * Writes public/data/rag_manifest.json listing chunked markdown paths + token counts.\n+ * Set SOURCE_DATE_EPOCH to whole, nonnegative Unix seconds for reproducible builds.\n  * Run build-rag-embeddings.mjs after this to write vector embeddings.\n  */\n import fs from 'fs/promises'\n@@ -23,17 +24,24 @@\n   return acc\n }\n \n+function manifestTimestamp() {\n+  const epoch = process.env.SOURCE_DATE_EPOCH\n+  if (epoch === undefined) return new Date().toISOString()\n+\n+  const date = new Date(Number(epoch) * 1000)\n+  if (!/^[0-9]+$/.test(epoch) || Number.isNaN(date.getTime())) {\n+    throw new Error('SOURCE_DATE_EPOCH must be whole, nonnegative Unix seconds in the supported date range')\n+  }\n+  return date.toISOString()\n+}\n+\n async function main() {\n-  let files = []\n-  try {\n-    files = await walkMd(docsRoot)\n-  } catch {\n-    files = []\n-  }\n+  const sources = (await walkMd(docsRoot))\n+    .map((file) => path.relative(root, file).split(path.sep).join('/'))\n+    .sort()\n   const chunks = []\n-  for (const file of files) {\n-    const rel = path.relative(root, file).split(path.sep).join('/')\n-    const text = await fs.readFile(file, 'utf8')\n+  for (const rel of sources) {\n+    const text = await fs.readFile(path.join(root, rel), 'utf8')\n     const parts = text.split(/\\n(?=##\\s+)/g)\n     parts.forEach((c, i) => {\n       const t = c.trim()\n@@ -45,10 +53,11 @@\n       })\n     })\n   }\n+  const generatedAt = manifestTimestamp()\n   await fs.mkdir(path.dirname(outPath), { recursive: true })\n   await fs.writeFile(\n     outPath,\n-    JSON.stringify({ version: 1, generatedAt: new Date().toISOString(), chunks }, null, 2),\n+    JSON.stringify({ version: 1, generatedAt, chunks }, null, 2),\n     'utf8'\n   )\n   console.log(`Wrote ${chunks.length} chunks to ${outPath}`)\n",
+    "manifest": {
+      "version": 1,
+      "generatedAt": "1970-01-01T00:00:00.000Z",
+      "chunks": [
+        {
+          "id": "docs/Z.md#0",
+          "source": "docs/Z.md",
+          "charCount": 1
+        },
+        {
+          "id": "docs/a.md#0",
+          "source": "docs/a.md",
+          "charCount": 3
+        },
+        {
+          "id": "docs/a.md#1",
+          "source": "docs/a.md",
+          "charCount": 10
+        },
+        {
+          "id": "docs/x-.md#0",
+          "source": "docs/x-.md",
+          "charCount": 5
+        },
+        {
+          "id": "docs/x/z.txt#0",
+          "source": "docs/x/z.txt",
+          "charCount": 4
+        }
+      ]
+    }
+  },
+  {
+    "case": "S",
+    "diff": "--- scripts/build-rag-manifest.mjs\n+++ scripts/build-rag-manifest.mjs\n@@ -23,32 +23,44 @@\n   return acc\n }\n \n+function manifestTimestamp() {\n+  const epoch = process.env.SOURCE_DATE_EPOCH\n+  if (epoch === undefined) return new Date().toISOString()\n+\n+  if (epoch.length === 0 || /[^0-9]/.test(epoch)) {\n+    throw new Error('SOURCE_DATE_EPOCH must be a whole nonnegative number of Unix seconds')\n+  }\n+\n+  const date = new Date(Number(epoch) * 1000)\n+  if (Number.isNaN(date.getTime())) {\n+    throw new Error('SOURCE_DATE_EPOCH is outside the supported date range')\n+  }\n+  return date.toISOString()\n+}\n+\n async function main() {\n-  let files = []\n-  try {\n-    files = await walkMd(docsRoot)\n-  } catch {\n-    files = []\n-  }\n+  const sources = (await walkMd(docsRoot))\n+    .map(file => path.relative(root, file).split(path.sep).join('/'))\n+    .sort()\n   const chunks = []\n-  for (const file of files) {\n-    const rel = path.relative(root, file).split(path.sep).join('/')\n-    const text = await fs.readFile(file, 'utf8')\n+  for (const source of sources) {\n+    const text = await fs.readFile(path.join(root, source), 'utf8')\n     const parts = text.split(/\\n(?=##\\s+)/g)\n     parts.forEach((c, i) => {\n       const t = c.trim()\n       if (!t) return\n       chunks.push({\n-        id: `${rel}#${i}`,\n-        source: rel,\n+        id: `${source}#${i}`,\n+        source,\n         charCount: t.length,\n       })\n     })\n   }\n+  const generatedAt = manifestTimestamp()\n   await fs.mkdir(path.dirname(outPath), { recursive: true })\n   await fs.writeFile(\n     outPath,\n-    JSON.stringify({ version: 1, generatedAt: new Date().toISOString(), chunks }, null, 2),\n+    JSON.stringify({ version: 1, generatedAt, chunks }, null, 2),\n     'utf8'\n   )\n   console.log(`Wrote ${chunks.length} chunks to ${outPath}`)\n",
+    "manifest": {
+      "version": 1,
+      "generatedAt": "1970-01-01T00:00:00.000Z",
+      "chunks": [
+        {
+          "id": "docs/Z.md#0",
+          "source": "docs/Z.md",
+          "charCount": 1
+        },
+        {
+          "id": "docs/a.md#0",
+          "source": "docs/a.md",
+          "charCount": 3
+        },
+        {
+          "id": "docs/a.md#1",
+          "source": "docs/a.md",
+          "charCount": 10
+        },
+        {
+          "id": "docs/x-.md#0",
+          "source": "docs/x-.md",
+          "charCount": 5
+        },
+        {
+          "id": "docs/x/z.txt#0",
+          "source": "docs/x/z.txt",
+          "charCount": 4
+        }
+      ]
+    }
+  }
+]

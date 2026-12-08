@@ -271,7 +271,7 @@ async function writeIfChanged(filePath, nextContent) {
 }
 
 async function main() {
-  const syncedAt = new Date().toISOString()
+  let syncedAt = new Date().toISOString()
   const payload = {
     source: process.env.SYNC_SOURCE ?? 'manual',
     run_id: process.env.SYNC_RUN_ID ?? '',
@@ -303,8 +303,11 @@ async function main() {
   }
 
   if (readExistingFingerprint(existingSyncState) === fingerprint) {
-    console.log('Upstream fingerprint unchanged; skipping doc sync.')
-    return
+    // Preserve the original receipt for an unchanged upstream snapshot while
+    // reconciling every generated destination, including after a partial write.
+    syncedAt = existingSyncState.match(/ on (\d{4}-\d{2}-\d{2}T[\d:.]+Z)\./)?.[1] ?? syncedAt
+    payload.source = existingSyncState.match(/^- \*\*Upstream trigger:\*\* (.+)$/m)?.[1] ?? payload.source
+    payload.run_id = existingSyncState.match(/^- \*\*Upstream run id:\*\* (.+)$/m)?.[1] ?? payload.run_id
   }
 
   const syncStateMd = buildSyncStateMarkdown({
@@ -335,9 +338,10 @@ async function main() {
   const nextFallback = `${JSON.stringify(fallback, null, 4)}\n`
 
   const changes = []
-  if (await writeIfChanged(PATHS.syncState, syncStateMd)) changes.push(PATHS.syncState)
   if (await writeIfChanged(PATHS.evidenceRegister, nextEvidence)) changes.push(PATHS.evidenceRegister)
   if (await writeIfChanged(PATHS.fallbackMetrics, nextFallback)) changes.push(PATHS.fallbackMetrics)
+
+  if (await writeIfChanged(PATHS.syncState, syncStateMd)) changes.push(PATHS.syncState)
 
   if (changes.length === 0) {
     console.log('No changes detected; upstream artifacts match current portfolio docs.')

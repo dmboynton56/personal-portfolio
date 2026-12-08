@@ -7,46 +7,38 @@ export type ScopeUICopy = {
   placeholder: string
 }
 
-const COPY: Record<ChatScope, ScopeUICopy> = {
+const COPY = {
   default: {
-    title: 'Portfolio Chat',
-    subtitle:
-      'Ask about projects, evidence, and how the work on this site is framed. Answers use portfolio documentation.',
-    welcomeMessage:
-      'Ask who I am, what is in this portfolio, how projects connect, or what evidence backs any claim. I pull from the site docs.',
-    placeholder: 'Ask about me, my projects, or evidence',
+    title: 'Portfolio chat',
+    subtitle: 'Answers draw on portfolio sources.',
+    welcomeMessage: 'Ask about Drew’s projects, experience, or how to get in touch.',
+    placeholder: 'Ask about Drew or his work',
   },
   'sports-edge': {
-    title: 'Sports Edge Chat',
-    subtitle:
-      'Hybrid assistant: SQL summaries for results + documentation retrieval for methodology.',
-    welcomeMessage:
-      'Ask about Sports Edge results, methodology, or risk. I can combine live SQL stats with portfolio documentation.',
-    placeholder: 'Ask about top edges, feature logic, metrics, or risk assumptions',
+    title: 'Sports Edge chat',
+    subtitle: 'Answers draw on project documentation and available results data.',
+    welcomeMessage: 'Ask how a model was built or how it performed.',
+    placeholder: 'Ask about Sports Edge',
   },
   'llm-advisor': {
-    title: 'LLM Advisor Chat',
-    subtitle:
-      'Assistant: project docs plus live telemetry for run health, risk controls, and trading loop behavior.',
-    welcomeMessage:
-      'Ask about the LLM Advisor workflow, telemetry, risk controls, or how signals map to actions. I use docs and Supabase metrics.',
-    placeholder: 'Ask about runs, bias, risk, or latest aggregates',
+    title: 'LLM Advisor chat',
+    subtitle: 'Answers draw on project documentation and available telemetry.',
+    welcomeMessage: 'Ask how the paper-trading system makes decisions or how a recent run went.',
+    placeholder: 'Ask about LLM Advisor',
   },
   'nba-hof': {
-    title: 'NBA Hall of Fame Chat',
-    subtitle: 'Documentation-backed answers on model design, features, and limitations.',
-    welcomeMessage:
-      'Ask how the Hall of Fame model works, which features matter, or what the limitations are. I answer from project docs.',
-    placeholder: 'Ask about the model, features, or limitations',
+    title: 'Hall of Fame model chat',
+    subtitle: 'Answers draw on project documentation. The player search is on the homepage.',
+    welcomeMessage: 'Ask about training data, features, or model limitations.',
+    placeholder: 'Ask about the Hall of Fame model',
   },
   matchpoint: {
-    title: 'MatchPoint Chat',
-    subtitle: 'Documentation-backed answers on ingestion, matching, and architecture.',
-    welcomeMessage:
-      'Ask about the two-stage matcher, fit dimensions, resume pipeline, or split-database design. I answer from project docs.',
-    placeholder: 'Ask about matching, ingestion, or architecture',
+    title: 'MatchPoint chat',
+    subtitle: 'Answers draw on project documentation.',
+    welcomeMessage: 'Ask how MatchPoint collects jobs, processes resumes, or scores fit.',
+    placeholder: 'Ask about MatchPoint',
   },
-}
+} satisfies Record<ChatScope, ScopeUICopy>
 
 export function getScopeUICopy(scope: ChatScope): ScopeUICopy {
   return COPY[scope]

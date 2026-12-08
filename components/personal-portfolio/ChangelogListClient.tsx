@@ -19,12 +19,12 @@ export type ChangelogPayload = {
 }
 
 const GROUP_COLORS: Record<ChangelogEntry['groups'][number]['type'], string> = {
-    Added: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
-    Changed: 'bg-blue-500/10 text-blue-500 border-blue-500/20',
-    Deprecated: 'bg-amber-500/10 text-amber-500 border-amber-500/20',
-    Removed: 'bg-red-500/10 text-red-500 border-red-500/20',
-    Fixed: 'bg-purple-500/10 text-purple-500 border-purple-500/20',
-    Security: 'bg-zinc-500/10 text-zinc-300 border-zinc-500/20',
+    Added: 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-500/20',
+    Changed: 'bg-blue-500/10 text-blue-800 dark:text-blue-300 border-blue-500/20',
+    Deprecated: 'bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/20',
+    Removed: 'bg-red-500/10 text-red-800 dark:text-red-300 border-red-500/20',
+    Fixed: 'bg-purple-500/10 text-purple-800 dark:text-purple-300 border-purple-500/20',
+    Security: 'bg-zinc-500/10 text-muted-foreground border-zinc-500/20',
 }
 
 function ChangelogListView({ data, limit = 8 }: { data: ChangelogPayload; limit?: number }) {
@@ -32,10 +32,9 @@ function ChangelogListView({ data, limit = 8 }: { data: ChangelogPayload; limit?
 
     return (
         <div className="space-y-4">
-            <ol className="relative space-y-6 border-l border-border/60 pl-6">
+            <ol className="divide-y divide-border">
                 {entries.map((entry) => (
-                    <li key={entry.version} className="relative">
-                        <span className="absolute -left-[27px] top-1.5 h-3 w-3 rounded-full border-2 border-background bg-foreground" aria-hidden="true" />
+                    <li key={entry.version} className="py-5">
                         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                             {entry.date && (
                                 <time className="text-xs font-mono text-muted-foreground">{entry.date}</time>
@@ -66,9 +65,7 @@ function ChangelogListView({ data, limit = 8 }: { data: ChangelogPayload; limit?
             </ol>
             {data.entries.length > limit && (
                 <p className="text-xs text-muted-foreground">
-                    Showing the {limit} most recent entries · {data.entries.length} total. Edit{' '}
-                    <code className="text-foreground bg-secondary px-1.5 py-0.5 rounded">CHANGELOG.md</code> and rerun
-                    <code className="text-foreground bg-secondary px-1.5 py-0.5 rounded">npm run build:changelog</code> to update.
+                    Showing the {limit} most recent entries out of {data.entries.length}.
                 </p>
             )}
         </div>
@@ -78,8 +75,7 @@ function ChangelogListView({ data, limit = 8 }: { data: ChangelogPayload; limit?
 function ChangelogListEmpty() {
     return (
         <div className="rounded-xl border border-dashed border-border bg-card/50 p-6 text-sm text-muted-foreground">
-            Changelog is empty. Run <code className="text-foreground bg-secondary px-1.5 py-0.5 rounded">npm run build:changelog</code> to generate
-            <code className="text-foreground bg-secondary px-1.5 py-0.5 rounded">public/data/changelog.json</code> from <code className="text-foreground bg-secondary px-1.5 py-0.5 rounded">CHANGELOG.md</code>.
+            The changelog has no entries yet.
         </div>
     )
 }
@@ -121,7 +117,11 @@ export function ChangelogList({ limit = 8 }: { limit?: number }) {
         )
     }
 
-    if (error || !data || data.entries.length === 0) {
+    if (error) {
+        return <p role="status" className="text-sm text-muted-foreground">The changelog could not be loaded.</p>
+    }
+
+    if (!data || data.entries.length === 0) {
         return <ChangelogListEmpty />
     }
 

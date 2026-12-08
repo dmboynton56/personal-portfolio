@@ -26,11 +26,14 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      docs_changed: ${{ steps.commit.outputs.docs_changed }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
+          ref: main
           fetch-depth: 0
 
       - name: Setup Node
@@ -60,6 +63,10 @@ jobs:
           fi
 
       - name: Auto-commit synced docs
+        id: commit
+        env:
+          SOURCE: ${{ github.event.client_payload.source || 'cron' }}
+          RUN_ID: ${{ github.event.client_payload.run_id || github.run_id }}
         if: steps.diff.outputs.changed == 'true'
         run: |
           git config user.name 'github-actions[bot]'
@@ -73,13 +80,17 @@ jobs:
             DOCS_CHANGED=true
           fi
 
-          SOURCE="${{ github.event.client_payload.source || 'cron' }}"
-          RUN_ID="${{ github.event.client_payload.run_id || github.run_id }}"
-
           if [ "$DOCS_CHANGED" = "true" ]; then
             git commit -m "chore(sports-edge): sync docs from upstream (source=${SOURCE}, run=${RUN_ID})"
           else
             git commit -m "chore(sports-edge): sync metrics fallback from upstream [skip ci] (source=${SOURCE}, run=${RUN_ID})"
           fi
 
-          git push origin main
+          git push origin HEAD:main
+          echo "docs_changed=$DOCS_CHANGED" >> "$GITHUB_OUTPUT"
+
+  refresh-index:
+    needs: sync
+    if: needs.sync.outputs.docs_changed == 'true'
+    uses: ./.github/workflows/rebuild-rag-embeddings.yml
+    secrets: inherit

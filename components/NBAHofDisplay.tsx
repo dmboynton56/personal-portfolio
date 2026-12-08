@@ -144,7 +144,7 @@ export function NBAHofDisplay({ prediction, isLoading, searchQuery, noResults }:
             <div>
               <h2 className="text-2xl font-bold text-foreground">{prediction.player}</h2>
               <p className="text-sm text-muted-foreground">
-                {prediction.keyStats.seasons} seasons • Last played: {prediction.lastSeason}
+                {prediction.keyStats.seasons} seasons. Last played: {prediction.lastSeason}
               </p>
             </div>
             {getStatusBadge(prediction)}

@@ -1,0 +1,76 @@
+path,bytes,audience,snapshot
+.env.example,1678,operator environment template,539e89b
+.eslintrc.json,100,executable config or workflow,539e89b
+.github/workflows/README-sync-sports-edge.md,2495,operator runbook,539e89b
+.github/workflows/README.md,3669,operator runbook,539e89b
+.github/workflows/rebuild-rag-embeddings.yml,3733,executable config or workflow,539e89b
+.github/workflows/sync-sports-edge-docs.yml,2619,executable config or workflow,539e89b
+.gitignore,604,executable config or workflow,539e89b
+.npmrc,22,executable config or workflow,539e89b
+CHANGELOG.md,2173,public or dual-use,539e89b
+README.md,2163,public or dual-use,539e89b
+STRUCTURE.md,3462,standalone architecture guidance under test,539e89b
+components.json,443,executable config or workflow,539e89b
+docs/chatbot-verification.md,4581,chatbot corpus,539e89b
+docs/data-dictionary.txt,3279,chatbot corpus,539e89b
+docs/faq.txt,1285,chatbot corpus,539e89b
+docs/limitations-and-risk.txt,1256,chatbot corpus,539e89b
+docs/metric-definitions.txt,2654,chatbot corpus,539e89b
+docs/model-cards/nba-hof-xgboost.txt,1409,chatbot corpus,539e89b
+docs/model-cards/sports-edge-nba-model.md,3059,chatbot corpus,539e89b
+docs/model-cards/sports-edge-nfl-model.md,3049,chatbot corpus,539e89b
+docs/model-cards/sports-edge-nfl-model.txt,1648,chatbot corpus,539e89b
+docs/project-knowledge/about-drew.md,1959,chatbot corpus,539e89b
+docs/project-knowledge/drew-personal.md,932,chatbot corpus,539e89b
+docs/project-knowledge/drew-resume.md,640,chatbot corpus,539e89b
+docs/project-knowledge/drew-story.md,1394,chatbot corpus,539e89b
+docs/project-knowledge/evidence-register.md,10081,chatbot corpus,539e89b
+docs/project-knowledge/llm-advisor/architecture.md,3427,chatbot corpus,539e89b
+docs/project-knowledge/llm-advisor/data-sources-and-freshness.md,2946,chatbot corpus,539e89b
+docs/project-knowledge/llm-advisor/faq.md,2328,chatbot corpus,539e89b
+docs/project-knowledge/llm-advisor/metrics-and-results.md,4323,chatbot corpus,539e89b
+docs/project-knowledge/llm-advisor/overview.md,3660,chatbot corpus,539e89b
+docs/project-knowledge/maintenance-checklist.md,2851,chatbot corpus,539e89b
+docs/project-knowledge/matchpoint/architecture.md,12626,chatbot corpus,539e89b
+docs/project-knowledge/matchpoint/faq.md,5669,chatbot corpus,539e89b
+docs/project-knowledge/matchpoint/overview.md,9096,chatbot corpus,539e89b
+docs/project-knowledge/portfolio-overview.md,7567,chatbot corpus,539e89b
+docs/project-knowledge/question-index.md,5207,chatbot corpus,539e89b
+docs/project-knowledge/site-profile.md,3057,chatbot corpus,539e89b
+docs/project-knowledge/sports-edge/architecture.md,1249,chatbot corpus,539e89b
+docs/project-knowledge/sports-edge/data-sources-and-freshness.md,1491,chatbot corpus,539e89b
+docs/project-knowledge/sports-edge/faq.md,1787,chatbot corpus,539e89b
+docs/project-knowledge/sports-edge/known-failure-modes.md,3618,chatbot corpus,539e89b
+docs/project-knowledge/sports-edge/metrics-and-results.md,3440,chatbot corpus,539e89b
+docs/project-knowledge/sports-edge/model-quality-readout.md,3009,chatbot corpus,539e89b
+docs/project-knowledge/sports-edge/overview.md,3712,chatbot corpus,539e89b
+docs/project-knowledge/sports-edge/sync-state.md,1573,chatbot corpus,539e89b
+docs/project-postmortems/sports-edge-weekly-template.txt,1065,chatbot corpus,539e89b
+docs/warehouse-schema.txt,11588,chatbot corpus,539e89b
+next.config.mjs,489,executable config or workflow,539e89b
+package.json,1807,executable config or workflow,539e89b
+postcss.config.mjs,157,executable config or workflow,539e89b
+public/data/changelog.json,3801,generated visitor artifact,539e89b
+public/data/rag_embeddings.json,7265468,generated visitor artifact,539e89b
+public/data/rag_manifest.json,48882,generated visitor artifact,539e89b
+public/docs/drew-boynton-resume-2026.pdf,92541,public or dual-use,539e89b
+public/notebooks/README.md,506,public or dual-use,539e89b
+supabase/README.md,3696,operator runbook,539e89b
+tailwind.config.ts,2103,executable config or workflow,539e89b
+tsconfig.json,618,executable config or workflow,539e89b
+.oxlintrc.json,1261,executable lint rule/config; main WIP,working tree
+tools/oxlint/anti-slop/rules/no-chained-type-assertions.ts,2538,executable lint rule/config; main WIP,working tree
+tools/oxlint/anti-slop/rules/no-conditional-empty-object-spread.ts,1552,executable lint rule/config; main WIP,working tree
+tools/oxlint/anti-slop/rules/no-known-value-widening.ts,7817,executable lint rule/config; main WIP,working tree
+tools/oxlint/anti-slop/rules/no-module-mocking.ts,3121,executable lint rule/config; main WIP,working tree
+tools/oxlint/anti-slop/rules/no-object-parameters.ts,4263,executable lint rule/config; main WIP,working tree
+tools/oxlint/anti-slop/rules/no-reflect-apply.ts,926,executable lint rule/config; main WIP,working tree
+tools/oxlint/anti-slop/rules/no-reflect-get.ts,939,executable lint rule/config; main WIP,working tree
+tools/oxlint/anti-slop/rules/no-runtime-typeof.ts,1866,executable lint rule/config; main WIP,working tree
+tools/oxlint/anti-slop/rules/no-shape-in-symbol-names.ts,1239,executable lint rule/config; main WIP,working tree
+tools/oxlint/anti-slop/rules/no-unknown-parameters.ts,2983,executable lint rule/config; main WIP,working tree
+tools/oxlint/anti-slop/rules/no-unknown-returns.ts,4088,executable lint rule/config; main WIP,working tree
+tools/oxlint/anti-slop/rules/no-unknown-type-aliases.ts,2366,executable lint rule/config; main WIP,working tree
+tools/oxlint/anti-slop/rules/no-unsafe-dictionary-type.ts,3986,executable lint rule/config; main WIP,working tree
+tools/oxlint/anti-slop/rules/no-widen-then-assert.ts,12336,executable lint rule/config; main WIP,working tree
+tools/oxlint/anti-slop/rules/require-safety-comment-for-type-assertion.ts,1921,executable lint rule/config; main WIP,working tree

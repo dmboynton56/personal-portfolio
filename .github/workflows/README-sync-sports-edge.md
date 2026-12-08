@@ -17,7 +17,7 @@
    - `docs/project-knowledge/evidence-register.md` (marker block only)
    - `public/data/project_metrics_fallback.json` (`sports-edge` block only)
 4. Auto-commits to `main` if anything changed
-   - Doc changes → commit **without** `[skip ci]` so RAG rebuild runs
+   - Doc changes → push the generated content and call the reusable RAG workflow
    - Fallback-only changes → commit with `[skip ci]`
 
 ## Required secrets (optional)

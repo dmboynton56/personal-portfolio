@@ -9,18 +9,11 @@ type League = 'NBA' | 'NFL'
 
 type GameRow = {
     id: string
-    league: League
-    season: number
     week: number | null
     game_time_utc: string
-    home_score: number | null
-    away_score: number | null
-}
-
-type PredictionRow = {
-    game_id: string
-    my_spread: number | null
-    asof_ts: string | null
+    home_score: number
+    away_score: number
+    model_predictions: Array<{ my_spread: number | null; asof_ts: string | null }>
 }
 
 type AtsBucket = {
@@ -53,16 +46,9 @@ const responseCache = new Map<
     { expiresAt: number; response: ApiEnvelope<AtsPayload> }
 >()
 
-const inferCurrentSeason = (league: League) => {
+const inferCurrentSeason = () => {
     const now = new Date()
-    const year = now.getUTCFullYear()
-    const month = now.getUTCMonth() + 1
-
-    if (league === 'NBA' || league === 'NFL') {
-        return month < 8 ? year - 1 : year
-    }
-
-    return year
+    return now.getUTCFullYear() - (now.getUTCMonth() < 7 ? 1 : 0)
 }
 
 const parseLeague = (value: string | null): League => {
@@ -70,9 +56,9 @@ const parseLeague = (value: string | null): League => {
     return VALID_LEAGUES.has(normalized as League) ? (normalized as League) : 'NBA'
 }
 
-const parseSeason = (value: string | null, league: League) => {
+const parseSeason = (value: string | null) => {
     const parsed = Number(value)
-    return Number.isInteger(parsed) ? parsed : inferCurrentSeason(league)
+    return value?.trim() && Number.isInteger(parsed) ? parsed : inferCurrentSeason()
 }
 
 const toNumber = (value: number | string | null | undefined) => {
@@ -81,151 +67,59 @@ const toNumber = (value: number | string | null | undefined) => {
     return Number.isFinite(parsed) ? parsed : null
 }
 
-const emptyPayload = (league: League, season: number): AtsPayload => ({
-    league,
-    season,
-    summary: {
-        league,
-        season,
-        wins: 0,
-        losses: 0,
-        pushes: 0,
-        gradedGames: 0,
-        atsPct: null,
-        roiPct: null,
-        updatedAt: null
-    },
-    weekly: []
+const emptySummary = (league: League, season: number): AtsPayload['summary'] => ({
+    league, season, wins: 0, losses: 0, pushes: 0, gradedGames: 0,
+    atsPct: null, roiPct: null, updatedAt: null
 })
 
-const buildBucket = (
-    league: League,
-    season: number,
-    week: number,
-    rows: Array<{
-        hit: boolean | null
-        predictionUpdatedAt: string | null
-        gameTimeUtc: string
-    }>
-): AtsBucket => {
-    const wins = rows.filter((row) => row.hit === true).length
-    const losses = rows.filter((row) => row.hit === false).length
-    const pushes = rows.filter((row) => row.hit === null).length
-    const riskedGames = wins + losses
-    const gradedGames = riskedGames + pushes
-    const netUnits = wins * WIN_PROFIT_AT_MINUS_110 - losses
-    const updatedAt =
-        rows
-            .map((row) => row.predictionUpdatedAt ?? row.gameTimeUtc)
-            .filter(Boolean)
-            .sort()
-            .at(-1) ?? null
+const emptyPayload = (league: League, season: number): AtsPayload => ({
+    league, season, summary: emptySummary(league, season), weekly: []
+})
 
-    return {
-        league,
-        season,
-        week,
-        label: `Week ${week}`,
-        wins,
-        losses,
-        pushes,
-        gradedGames,
-        atsPct: riskedGames > 0 ? wins / riskedGames : null,
-        roiPct: riskedGames > 0 ? netUnits / riskedGames : null,
-        updatedAt
+const finishBucket = (bucket: AtsPayload['summary']) => {
+    const risked = bucket.wins + bucket.losses
+    bucket.gradedGames = risked + bucket.pushes
+    if (risked) {
+        bucket.atsPct = bucket.wins / risked
+        bucket.roiPct = (bucket.wins * WIN_PROFIT_AT_MINUS_110 - bucket.losses) / risked
     }
 }
 
-const calculateHit = (game: GameRow, prediction: PredictionRow) => {
-    const homeScore = toNumber(game.home_score)
-    const awayScore = toNumber(game.away_score)
-    const modelSpread = toNumber(prediction.my_spread)
+const buildPayload = (league: League, season: number, games: GameRow[]): AtsPayload => {
+    const summary = emptySummary(league, season)
+    const byWeek = new Map<number, AtsBucket>()
+    for (const [index, game] of games.entries()) {
+        const prediction = game.model_predictions[0]
+        const spread = toNumber(prediction?.my_spread)
+        const home = toNumber(game.home_score)
+        const away = toNumber(game.away_score)
+        if (spread == null || home == null || away == null) continue
 
-    if (homeScore == null || awayScore == null || modelSpread == null) {
-        return null
-    }
-
-    const actualMargin = homeScore - awayScore
-    const coverMargin = actualMargin + modelSpread
-
-    if (Math.abs(coverMargin) < 0.001) return null
-    return coverMargin > 0
-}
-
-const weekForGame = (game: GameRow, fallbackIndex: number) => {
-    if (typeof game.week === 'number' && Number.isFinite(game.week)) {
-        return game.week
-    }
-
-    return fallbackIndex
-}
-
-const buildPayload = (
-    league: League,
-    season: number,
-    games: GameRow[],
-    predictions: PredictionRow[]
-): AtsPayload => {
-    const latestPredictionByGame = new Map<string, PredictionRow>()
-
-    for (const prediction of predictions) {
-        if (!latestPredictionByGame.has(prediction.game_id)) {
-            latestPredictionByGame.set(prediction.game_id, prediction)
+        const week = game.week ?? index + 1
+        let bucket = byWeek.get(week)
+        if (!bucket) {
+            bucket = { ...emptySummary(league, season), week, label: `Week ${week}` }
+            byWeek.set(week, bucket)
         }
+        const margin = home - away + spread
+        const outcome = Math.abs(margin) < 0.001 ? 'pushes' : margin > 0 ? 'wins' : 'losses'
+        bucket[outcome]++
+        summary[outcome]++
+        const ts = prediction.asof_ts ?? game.game_time_utc
+        if (!bucket.updatedAt || ts > bucket.updatedAt) bucket.updatedAt = ts
+        if (!summary.updatedAt || ts > summary.updatedAt) summary.updatedAt = ts
     }
 
-    const gradedRows = games
-        .map((game, index) => {
-            const prediction = latestPredictionByGame.get(game.id)
-            if (!prediction) return null
-
-            return {
-                week: weekForGame(game, index + 1),
-                hit: calculateHit(game, prediction),
-                predictionUpdatedAt: prediction.asof_ts,
-                gameTimeUtc: game.game_time_utc
-            }
-        })
-        .filter((row): row is NonNullable<typeof row> => Boolean(row))
-
-    const rowsByWeek = new Map<number, typeof gradedRows>()
-    for (const row of gradedRows) {
-        rowsByWeek.set(row.week, [...(rowsByWeek.get(row.week) ?? []), row])
-    }
-
-    const weekly = Array.from(rowsByWeek.entries())
-        .sort(([a], [b]) => a - b)
-        .map(([week, rows]) => buildBucket(league, season, week, rows))
-
-    const summary = buildBucket(league, season, 0, gradedRows)
-
-    return {
-        league,
-        season,
-        summary: {
-            league,
-            season,
-            wins: summary.wins,
-            losses: summary.losses,
-            pushes: summary.pushes,
-            gradedGames: summary.gradedGames,
-            atsPct: summary.atsPct,
-            roiPct: summary.roiPct,
-            updatedAt:
-                weekly
-                    .map((bucket) => bucket.updatedAt)
-                    .filter(Boolean)
-                    .sort()
-                    .at(-1) ?? null
-        },
-        weekly
-    }
+    const weekly = Array.from(byWeek.values()).sort((a, b) => a.week - b.week)
+    for (const bucket of weekly) finishBucket(bucket)
+    finishBucket(summary)
+    return { league, season, summary, weekly }
 }
 
 export async function GET(request: NextRequest) {
     const url = new URL(request.url)
     const league = parseLeague(url.searchParams.get('league'))
-    const season = parseSeason(url.searchParams.get('season'), league)
+    const season = parseSeason(url.searchParams.get('season'))
     const cacheKey = `${league}:${season}`
     const cached = responseCache.get(cacheKey)
     if (cached && cached.expiresAt > Date.now()) {
@@ -245,10 +139,6 @@ export async function GET(request: NextRequest) {
             })
         }
 
-        responseCache.set(cacheKey, {
-            expiresAt: Date.now() + ATS_CACHE_TTL_MS,
-            response
-        })
         return NextResponse.json(response, {
             headers: {
                 'Cache-Control': 'public, s-maxage=900, stale-while-revalidate=3600'
@@ -257,18 +147,28 @@ export async function GET(request: NextRequest) {
     }
 
     try {
-        const { data: games, error: gamesError } = await supabase
-            .from('games')
-            .select('id, league, season, week, game_time_utc, home_score, away_score')
-            .eq('league', league)
-            .eq('season', season)
-            .not('home_score', 'is', null)
-            .not('away_score', 'is', null)
-            .order('game_time_utc', { ascending: true })
-            .limit(5000)
-
-        if (gamesError) {
-            throw gamesError
+        // Keep the historical 5000-game bound. A left embed preserves fallback
+        // week numbers for games with no prediction. The limit is per game.
+        const games: GameRow[] = []
+        while (games.length < 5000) {
+            const last = games.at(-1)
+            let query = supabase.from('games')
+                .select('id, week, game_time_utc, home_score, away_score, model_predictions(my_spread, asof_ts)')
+                .eq('league', league).eq('season', season)
+                .not('home_score', 'is', null).not('away_score', 'is', null)
+                .order('game_time_utc').order('id')
+                .order('asof_ts', { referencedTable: 'model_predictions', ascending: false })
+                .order('id', { referencedTable: 'model_predictions' })
+                .limit(1, { referencedTable: 'model_predictions' })
+                .limit(Math.min(1000, 5000 - games.length))
+            if (last) {
+                const time = last.game_time_utc
+                query = query.or(`game_time_utc.gt.${time},and(game_time_utc.eq.${time},id.gt.${last.id})`)
+            }
+            const { data, error } = await query
+            if (error) throw error
+            if (!data?.length) break
+            games.push(...data)
         }
 
         if (!games?.length) {
@@ -283,24 +183,7 @@ export async function GET(request: NextRequest) {
             return NextResponse.json(response)
         }
 
-        const gameIds = games.map((game) => game.id)
-        const { data: predictions, error: predictionError } = await supabase
-            .from('model_predictions')
-            .select('game_id, my_spread, asof_ts')
-            .in('game_id', gameIds)
-            .order('asof_ts', { ascending: false })
-            .limit(10000)
-
-        if (predictionError) {
-            throw predictionError
-        }
-
-        const payload = buildPayload(
-            league,
-            season,
-            games as GameRow[],
-            (predictions ?? []) as PredictionRow[]
-        )
+        const payload = buildPayload(league, season, games)
         const response: ApiEnvelope<AtsPayload> = {
             data: payload,
             meta: toApiMeta(
@@ -313,6 +196,10 @@ export async function GET(request: NextRequest) {
             )
         }
 
+        if (responseCache.size >= 64) {
+            const oldest = responseCache.keys().next().value
+            if (oldest !== undefined) responseCache.delete(oldest)
+        }
         responseCache.set(cacheKey, {
             expiresAt: Date.now() + ATS_CACHE_TTL_MS,
             response

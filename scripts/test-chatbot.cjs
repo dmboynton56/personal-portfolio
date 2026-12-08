@@ -1,27 +1,6 @@
 // Run the TypeScript server modules in isolation without real credentials or API spend.
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
-const Module = require('node:module')
-const ts = require('typescript')
-
-function loadTs(file, mocks = {}) {
-  const filename = path.resolve(file)
-  const mod = new Module(filename, module)
-  mod.filename = filename
-  mod.paths = Module._nodeModulePaths(path.dirname(filename))
-  const originalRequire = mod.require.bind(mod)
-  mod.require = name => {
-    if (Object.hasOwn(mocks, name)) return mocks[name]
-    if (name.startsWith('@/')) return loadTs(`${name.slice(2)}.ts`, mocks)
-    return originalRequire(name)
-  }
-  const compiled = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true }
-  })
-  mod._compile(compiled.outputText, filename)
-  return mod.exports
-}
+const loadTs = require('./load-ts.cjs')
 
 async function main() {
   process.env.GCP_PROJECT_ID = 'test-project'
@@ -96,10 +75,15 @@ async function main() {
   assert.equal(generated, 1, 'Do not retry permission/billing failures')
   assert.equal(executions, 1)
 
+  let metricCalls = 0
   const { POST } = loadTs('app/api/chat/route.ts', {
     '@/lib/chatbot/google': { generateGeminiText: async () => null, getGeminiModelId: () => 'test-model' },
     '@/lib/chatbot/tools/search-docs': { searchDocs: async () => ({ snippets: [{ excerpt: 'Grounded summary', title: 'Test', source: 'docs/test.md' }], citations: [] }) },
-    '@/lib/chatbot/tools/get-model-metrics': { getModelMetrics: async () => { throw new Error('Unexpected metrics call') } },
+    '@/lib/chatbot/tools/get-model-metrics': { getModelMetrics: async () => {
+      metricCalls++
+      return {metric:'trade_count', value:23, source:'supabase', generatedAt:'2026-01-01',
+        citations:[{type:'supabase',source:'live-trades',title:'Trade count'}]}
+    } },
     '@/lib/chatbot/tools/query-warehouse': { queryWarehouse: async () => denied }
   })
   const request = body => new Request('http://localhost/api/chat', {
@@ -114,6 +98,13 @@ async function main() {
   const fallback = await (await POST(request({ message: 'Tell me about MatchPoint' }))).json()
   assert.match(fallback.answer, /AI generation is unavailable/)
   assert.match(fallback.answer, /Grounded summary/)
+  assert.equal(metricCalls,0)
+  const live = await POST(request({scope:'llm-advisor', message:'How many trades in the last 7 days?'}))
+  assert.equal(live.headers.get('cache-control'),'no-store')
+  const liveAnswer = await live.json()
+  assert.equal(metricCalls,1)
+  assert.ok(liveAnswer.citations.some(c=>c.source==='live-trades'))
+  assert.match(liveAnswer.answer,/23/)
   const failedQuery = await (await POST(request({ scope: 'sports-edge', message: 'Average home score?' }))).json()
   assert.match(failedQuery.answer, /could not complete the warehouse query/)
   assert.doesNotMatch(failedQuery.answer, /no rows|no data/)

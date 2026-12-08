@@ -1,5 +1,7 @@
 import { promises as fs } from 'fs'
 import path from 'path'
+import profile from '../embedding-profile.cjs'
+import { supabase } from '@/lib/supabase'
 import { getGoogleAccessToken } from '@/lib/chatbot/google'
 import type {
   ChatScope,
@@ -7,30 +9,22 @@ import type {
   SearchDocsOutput
 } from '@/lib/chatbot/types'
 
-type DocChunk = {
+type Passage = {
   id: string
   source: string
   title: string
   content: string
-  tokens: Set<string>
+  part: number
 }
-
-type EmbeddedDocChunk = {
-  id: string
-  source: string
-  title?: string
-  content: string
-  embedding: number[]
+type Candidate = Passage & {
+  lexical_rank?: number | null
+  semantic_rank?: number | null
+  following?: string | null
 }
+type IndexedPassage = Passage & { section: number; scopes: ChatScope[]; embedding?: number[] }
 
-const docsRoot = path.join(process.cwd(), 'docs')
-const ragEmbeddingsPath = path.join(
-  process.cwd(),
-  'public',
-  'data',
-  'rag_embeddings.json'
-)
-
+const dataDir = path.join(process.cwd(), 'public', 'data')
+const modelId = profile.model
 const stopWords = new Set([
   'a',
   'an',
@@ -66,105 +60,39 @@ const stopWords = new Set([
   'your'
 ])
 
-let docsCache: DocChunk[] | null = null
-let embeddingDocsCache: EmbeddedDocChunk[] | null | undefined
 const queryEmbeddingCache = new Map<string, { embedding: number[]; expiresAt: number }>()
-const siteOwnerSources = new Set([
-  'docs/project-knowledge/site-profile.md',
-  'docs/project-knowledge/drew-resume.md'
-])
+const tokenize = (text: string) => Array.from(new Set(
+  text.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .match(/[a-z0-9_]+/g)?.filter(token => !stopWords.has(token)) ?? []
+))
 
-const tokenize = (text: string) =>
-  text
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .split(/\s+/)
-    .filter((token) => token && !stopWords.has(token))
-
-const titleForChunk = (source: string, content: string) => {
-  const heading = content.match(/^#{1,6}\s+(.+)$/m)?.[1]?.trim()
-  return heading || source
-}
-
-const listMarkdownFiles = async (directory: string): Promise<string[]> => {
-  const entries = await fs.readdir(directory, { withFileTypes: true })
-  const files: string[] = []
-
-  for (const entry of entries) {
-    const fullPath = path.join(directory, entry.name)
-    if (entry.isDirectory()) {
-      files.push(...(await listMarkdownFiles(fullPath)))
-    } else if (
-      entry.isFile() &&
-      (entry.name.endsWith('.md') || entry.name.endsWith('.txt'))
-    ) {
-      files.push(fullPath)
-    }
-  }
-
-  return files
-}
-
-const loadDocChunks = async (): Promise<DocChunk[]> => {
-  if (docsCache) return docsCache
-
+type Manifest = { digest: string; chunks: IndexedPassage[] }
+let manifestCache: Promise<Manifest> | undefined
+const manifest = () => manifestCache ??= fs.readFile(path.join(dataDir, 'rag_manifest.json'), 'utf8')
+  .then(raw => JSON.parse(raw) as Manifest)
+  .catch(error => { manifestCache = undefined; throw error })
+let indexCache: Promise<IndexedPassage[]> | undefined
+async function loadIndex(): Promise<IndexedPassage[]> {
+  const { chunks } = await manifest()
   try {
-    const files = await listMarkdownFiles(docsRoot)
-    const chunks: DocChunk[] = []
-
-    for (const filePath of files) {
-      const content = await fs.readFile(filePath, 'utf8')
-      const source = path.relative(process.cwd(), filePath).split(path.sep).join('/')
-      const sections = content.split(/\n(?=##\s+)/g)
-
-      sections.forEach((section, index) => {
-        const text = section.trim()
-        if (!text) return
-        chunks.push({
-          id: `${source}#${index}`,
-          source,
-          title: titleForChunk(source, text),
-          content: text,
-          tokens: new Set(tokenize(text))
-        })
-      })
+    const artifact = JSON.parse(await fs.readFile(path.join(dataDir, 'rag_embeddings.json'), 'utf8'))
+    if (profile.compatible(artifact)) {
+      const byId = new Map<string, IndexedPassage>(artifact.chunks.map((c: IndexedPassage) => [c.id, c]))
+      for (const chunk of chunks) {
+        const saved = byId.get(chunk.id)
+        if (saved?.content === chunk.content && saved.embedding?.length === 768 && saved.embedding.every(Number.isFinite)) chunk.embedding = saved.embedding
+      }
     }
-
-    docsCache = chunks
-    return chunks
-  } catch {
-    return []
-  }
-}
-
-const loadRagEmbeddingChunks = async (): Promise<EmbeddedDocChunk[]> => {
-  if (embeddingDocsCache !== undefined) return embeddingDocsCache || []
-
-  try {
-    const raw = await fs.readFile(ragEmbeddingsPath, 'utf8')
-    const artifact = JSON.parse(raw)
-    const chunks = Array.isArray(artifact) ? artifact : artifact.chunks
-    embeddingDocsCache = (Array.isArray(chunks) ? chunks : []).filter(
-      (chunk): chunk is EmbeddedDocChunk =>
-        typeof chunk?.id === 'string' &&
-        typeof chunk?.source === 'string' &&
-        typeof chunk?.content === 'string' &&
-        Array.isArray(chunk?.embedding)
-    )
-    return embeddingDocsCache
-  } catch {
-    embeddingDocsCache = null
-    return []
-  }
+  } catch { /* The text index also works without an embedding artifact. */ }
+  return chunks
 }
 
 const cosineSimilarity = (a: number[], b: number[]) => {
   let dot = 0
   let normA = 0
   let normB = 0
-  const length = Math.min(a.length, b.length)
 
-  for (let index = 0; index < length; index += 1) {
+  for (let index = 0; index < a.length; index += 1) {
     dot += a[index] * b[index]
     normA += a[index] * a[index]
     normB += b[index] * b[index]
@@ -184,7 +112,6 @@ const embedQuery = async (message: string): Promise<number[]> => {
     process.env.GCP_PROJECT_ID ||
     process.env.BIGQUERY_PROJECT_ID
   const location = process.env.VERTEX_AI_LOCATION || process.env.GCP_LOCATION || 'us-central1'
-  const modelId = process.env.VERTEX_AI_EMBEDDING_MODEL || 'text-embedding-004'
   if (!projectId) throw new Error('Missing Google project id for query embeddings.')
 
   const accessToken = await getGoogleAccessToken()
@@ -213,87 +140,19 @@ const embedQuery = async (message: string): Promise<number[]> => {
   const prediction = payload.predictions?.[0]
   const embedding =
     prediction?.embeddings?.values || prediction?.values || prediction?.embedding
-  if (!Array.isArray(embedding)) {
+  if (!Array.isArray(embedding) || embedding.length !== 768 || !embedding.every(Number.isFinite)) {
     throw new Error('Query embedding response did not include a vector.')
   }
 
+  if (queryEmbeddingCache.size >= 256) {
+    const oldest = queryEmbeddingCache.keys().next().value
+    if (oldest !== undefined) queryEmbeddingCache.delete(oldest)
+  }
   queryEmbeddingCache.set(cacheKey, {
     embedding,
     expiresAt: Date.now() + 5 * 60 * 1000
   })
   return embedding
-}
-
-const sourceMatchesScope = (
-  source: string,
-  project?: Exclude<ChatScope, 'default'>,
-  content = ''
-) => {
-  const normalizedContent = content.toLowerCase()
-
-  if (siteOwnerSources.has(source)) return true
-
-  if (project === 'sports-edge') {
-    if (source === 'docs/project-knowledge/evidence-register.md') {
-      return normalizedContent.includes('sports edge') || normalizedContent.includes('sports-edge')
-    }
-    if (source === 'docs/metric-definitions.txt') {
-      return !normalizedContent.includes('nba hall of fame')
-    }
-
-    return (
-      source.startsWith('docs/project-knowledge/sports-edge/') ||
-      source.startsWith('docs/model-cards/sports-edge-') ||
-      source === 'docs/data-dictionary.txt' ||
-      source === 'docs/warehouse-schema.txt' ||
-      source === 'docs/metric-definitions.txt' ||
-      source === 'docs/limitations-and-risk.txt' ||
-      source === 'docs/faq.txt'
-    )
-  }
-
-  if (project === 'llm-advisor') {
-    if (source === 'docs/project-knowledge/evidence-register.md') {
-      return (
-        normalizedContent.includes('llm advisor') ||
-        normalizedContent.includes('llm-advisor')
-      )
-    }
-
-    return (
-      source.startsWith('docs/project-knowledge/llm-advisor/')
-    )
-  }
-
-  if (project === 'nba-hof') {
-    if (source === 'docs/project-knowledge/evidence-register.md') {
-      return normalizedContent.includes('nba') || normalizedContent.includes('hof')
-    }
-
-    return (
-      source === 'docs/model-cards/nba-hof-xgboost.txt' ||
-      source.includes('nba-hof')
-    )
-  }
-
-  if (project === 'matchpoint') {
-    if (source === 'docs/project-knowledge/evidence-register.md') {
-      return normalizedContent.includes('matchpoint')
-    }
-
-    return source.startsWith('docs/project-knowledge/matchpoint/')
-  }
-
-  return (
-    source.startsWith('docs/project-knowledge/') ||
-    source.startsWith('docs/model-cards/') ||
-    source.startsWith('docs/project-postmortems/') ||
-    source === 'docs/faq.txt' ||
-    source === 'docs/metric-definitions.txt' ||
-    source === 'docs/limitations-and-risk.txt' ||
-    source === 'docs/data-dictionary.txt' ||
-    source === 'docs/warehouse-schema.txt'
-  )
 }
 
 const toOutput = (
@@ -308,6 +167,9 @@ const toOutput = (
     type: 'doc',
     title: chunk.title,
     source: chunk.source,
+    url: chunk.source.startsWith('docs/')
+      ? `https://github.com/dmboynton56/personal-portfolio/blob/${process.env.VERCEL_GIT_COMMIT_SHA || 'main'}/${chunk.source.split('/').map(encodeURIComponent).join('/')}`
+      : chunk.source,
     snippet: chunk.content.slice(0, 280)
   }))
 })
@@ -346,6 +208,8 @@ const isProjectCatalogQuery = (query: string) =>
   )
 
 const sourceBoost = (source: string, query: string, title = '') => {
+  if (/Portfolio projects on the homepage/i.test(title) && isPortfolioOverviewQuery(query)) return 16
+  if (source.startsWith('https://') && /mancala/i.test(title) && /mancala/i.test(query)) return 24
   const projectNames = [
     ['matchpoint', /\bmatchpoint\b/i],
     ['sports-edge', /\bsports[ -]edge\b/i],
@@ -362,14 +226,12 @@ const sourceBoost = (source: string, query: string, title = '') => {
   if (isSiteProfileQuery(query)) {
     if (source === 'docs/project-knowledge/site-profile.md') return 10
     if (source === 'docs/project-knowledge/drew-resume.md') return 4
-    if (source === 'docs/project-knowledge/portfolio-overview.md') return 1
     if (source.startsWith('docs/project-knowledge/sports-edge/')) return -4
     if (source.startsWith('docs/project-knowledge/llm-advisor/')) return -3
     if (source.startsWith('docs/project-knowledge/nba-hof')) return -3
     if (source.startsWith('docs/project-knowledge/matchpoint/')) return -3
   }
   if (isPortfolioOverviewQuery(query) || isProjectCatalogQuery(query)) {
-    if (source === 'docs/project-knowledge/portfolio-overview.md') return 8
     if (source === 'docs/project-knowledge/question-index.md') return 2
     if (source === 'docs/project-knowledge/site-profile.md') return 1
   }
@@ -386,84 +248,94 @@ const sourceBoost = (source: string, query: string, title = '') => {
   return 0
 }
 
-const retrieveWithTokenOverlap = async (
-  input: SearchDocsInput
-): Promise<SearchDocsOutput> => {
-  const chunks = (await loadDocChunks()).filter((chunk) =>
-    sourceMatchesScope(chunk.source, input.project, chunk.content)
-  )
-  if (!chunks.length) return { snippets: [], citations: [] }
-
-  const tokens = new Set(tokenize(input.query))
-  const scored = chunks
-    .map((chunk) => {
-      let score = 0
-      for (const token of tokens) {
-        if (chunk.tokens.has(token)) score += 1
-      }
-      score += sourceBoost(chunk.source, input.query, chunk.title)
-      return { chunk, score }
-    })
-    .filter((item) => item.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, input.topK ?? 4)
-
-  return toOutput(scored.map(({ chunk }) => chunk))
-}
-
-const retrieveWithEmbeddings = async (
-  input: SearchDocsInput
-): Promise<SearchDocsOutput> => {
-  const chunks = (await loadRagEmbeddingChunks()).filter((chunk) =>
-    sourceMatchesScope(chunk.source, input.project, chunk.content)
-  )
-  if (!chunks.length) throw new Error('No local RAG embeddings artifact found.')
-
-  const queryEmbedding = await embedQuery(input.query)
-  const scored = chunks
-    .map((chunk) => ({
-      chunk,
-      score: cosineSimilarity(queryEmbedding, chunk.embedding) + sourceBoost(chunk.source, input.query, chunk.title) * 0.05
-    }))
-    .filter((item) => item.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, input.topK ?? 4)
-
-  const embeddingChunks = scored.map(({ chunk }) => ({
-      ...chunk,
-      title: chunk.title || titleForChunk(chunk.source, chunk.content)
-    }))
-  const lexicalChunks = (await retrieveWithTokenOverlap(input)).snippets.map((snippet) => ({
-    source: snippet.source,
-    title: snippet.title,
-    content: snippet.excerpt
+async function localCandidates(scope: ChatScope, terms: string[], vector: number[] | null, limit: number) {
+  indexCache ??= loadIndex().catch(error => { indexCache = undefined; throw error })
+  const chunks = (await indexCache).filter(c => c.scopes.includes(scope))
+  const passages = chunks.map(chunk => ({
+    chunk, title: new Set(tokenize(chunk.title)), body: new Set(tokenize(chunk.content))
   }))
-
-  const orderedChunks = isResumeQuery(input.query) || isProjectCatalogQuery(input.query)
-    ? [...lexicalChunks, ...embeddingChunks]
-    : [...embeddingChunks, ...lexicalChunks]
-  const seen = new Set<string>()
-  const mergedChunks = orderedChunks.filter((chunk) => {
-    const key = `${chunk.source}:${chunk.title}:${chunk.content}`
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
+  const weights = terms.map(term => {
+    const count = passages.filter(p => p.title.has(term) || p.body.has(term)).length
+    return Math.log(1 + chunks.length / (count + 1))
   })
-
-  return toOutput(mergedChunks.slice(0, input.topK ?? 4))
+  const lexical = passages.map(({ chunk, title, body }) => ({
+    chunk, score: terms.reduce((sum, term, i) =>
+      sum + weights[i] * (Number(body.has(term)) + 2 * Number(title.has(term))), 0)
+  })).filter(hit => hit.score > 0)
+  const semantic = vector ? chunks.filter(c => c.embedding).map(chunk => ({
+    chunk, score: cosineSimilarity(vector, chunk.embedding!)
+  })).filter(hit => hit.score > 0.55) : []
+  const candidates = new Map<string, Candidate>()
+  const byId = new Map(chunks.map(c => [c.id, c]))
+  for (const [hits, rank] of [[lexical, 'lexical_rank'], [semantic, 'semantic_rank']] as const) {
+    hits.sort((a, b) => b.score - a.score || a.chunk.id.localeCompare(b.chunk.id))
+    hits.slice(0, limit).forEach(({ chunk }, i) => {
+      const candidate = candidates.get(chunk.id) || {
+        ...chunk, following: byId.get(`${chunk.source}#${chunk.section}.${chunk.part + 1}`)?.content
+      }
+      candidates.set(chunk.id, { ...candidate, [rank]: i + 1 })
+    })
+  }
+  return Array.from(candidates.values())
 }
 
-export const searchDocs = async (
-  input: SearchDocsInput
-): Promise<SearchDocsOutput> => {
-  const embeddingChunks = await loadRagEmbeddingChunks()
-  if (embeddingChunks.length) {
+function resolveQuery(input: SearchDocsInput) {
+  const previous = input.history?.filter(turn => turn.role === 'user' && turn.content !== input.query).at(-1)
+  if (previous && /\b(that|those|which ones|it|they|them)\b/i.test(input.query)) {
+    return previous.content.slice(-400) + ' ' + input.query
+  }
+  return input.query
+}
+
+function fuse(candidates: Candidate[], query: string, limit: number) {
+  const reciprocal = (rank?: number | null) => rank ? 1 / (12 + Number(rank)) : 0
+  const score = (c: Candidate) => reciprocal(c.lexical_rank) + reciprocal(c.semantic_rank) +
+    sourceBoost(c.source, query, c.title) * 0.003
+  const ranked = candidates.sort((a, b) => score(b) - score(a) || a.id.localeCompare(b.id))
+  const selected: Passage[] = []
+  const covered = new Set<string>()
+  for (const c of ranked) {
+    if (covered.has(c.id)) continue
+    let content = c.content
+    if (c.following) {
+      // The next passage starts within the final 400 characters of this one.
+      let overlap = Math.min(400, c.following.length, content.length)
+      while (overlap && !content.endsWith(c.following.slice(0, overlap))) overlap--
+      content += (overlap ? '' : '\n') + c.following.slice(overlap)
+      covered.add(c.id.replace(/\.\d+$/, '.' + (c.part + 1)))
+    }
+    selected.push({ ...c, content, title: c.title + (c.part || c.following ? ` (part ${c.part + 1})` : '') })
+    if (selected.length === limit) break
+  }
+  return toOutput(selected)
+}
+
+export const searchDocs = async (input: SearchDocsInput): Promise<SearchDocsOutput> => {
+  const query = resolveQuery(input)
+  const queryTerms = tokenize(input.query)
+  const terms = tokenize(input.project && query !== input.query
+    ? query.replace(/\b(nba|hall of fame|predictor|sports edge|llm advisor|matchpoint)\b/gi, '')
+    : query)
+  if (!terms.length) return toOutput([])
+  const limit = Math.min(20, Math.max(1, input.topK ?? 4))
+  const pool = Math.max(24, limit * 4)
+  const scope = input.project || 'default'
+  const vector = await embedQuery(query).catch(() => null)
+  if (process.env.RAG_SEARCH_BACKEND === 'postgres' && supabase) {
     try {
-      return await retrieveWithEmbeddings(input)
-    } catch (error) {
-      console.warn('Embedding retrieval failed, falling back to token overlap', error)
+      const { data, error } = await supabase.rpc('search_published_portfolio_docs', {
+        expected_digest: (await manifest()).digest,
+        search_terms: terms, query_vector: vector, embedding_model: profile.key,
+        project_scope: scope, candidate_count: pool
+      })
+      if (error) throw error
+      return fuse(data ?? [], input.query, limit)
+    } catch {
+      console.warn('Postgres document search unavailable, using the bundled index.')
     }
   }
-
-  return retrieveWithTokenOverlap(input)
+  // Within a project, the larger lexical pool needs only the follow-up's own
+  // terms. Postgres also uses context to satisfy its multi-term evidence gate.
+  const localTerms = input.project && queryTerms.length >= 2 ? queryTerms : terms
+  return fuse(await localCandidates(scope, localTerms, vector, pool), input.query, limit)
 }

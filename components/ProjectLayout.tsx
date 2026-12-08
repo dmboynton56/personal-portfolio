@@ -1,6 +1,6 @@
 import React from 'react'
 import { Header } from '@/components/Header'
-import { ArrowLeft, Activity, Code } from 'lucide-react'
+import { ArrowLeft, Activity } from 'lucide-react'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { ProjectActionButtons } from '@/components/ProjectActionButtons'
@@ -51,19 +51,19 @@ export function ProjectLayout({
                 {/* Back Button */}
                 <Link
                     href="/#work"
-                    className="inline-flex items-center text-muted-foreground hover:text-foreground mb-8 transition-colors"
+                    className="inline-flex min-h-11 items-center text-muted-foreground hover:text-foreground mb-4 transition-colors"
                 >
                     <ArrowLeft className="w-4 h-4 mr-2" />
-                    Back to Portfolio
+                    Back to work
                 </Link>
 
                 {/* Hero Section */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 mb-16 items-center">
+                <div className={cn("mb-10 grid items-center gap-6 md:mb-14 md:gap-10", heroImage && "lg:grid-cols-2")}>
                     <div>
-                        <h1 className="text-4xl md:text-6xl font-bold mb-6 bg-clip-text text-transparent bg-gradient-to-r from-foreground to-foreground/70">
+                        <h1 className="mb-4 text-4xl font-bold tracking-tight text-foreground md:text-5xl">
                             {title}
                         </h1>
-                        <p className="text-xl text-muted-foreground mb-8 leading-relaxed">
+                        <p className="mb-5 max-w-2xl text-lg leading-relaxed text-muted-foreground">
                             {description}
                         </p>
 
@@ -71,28 +71,23 @@ export function ProjectLayout({
                             liveUrl={liveUrl}
                             liveUrlLabel={liveUrlLabel}
                             repoUrl={repoUrl}
-                            className="mb-8"
+                            className="mb-5"
                             onLiveClick={() => track('view_live_clicked', { project: title })}
                             onRepoClick={() => track('view_code_clicked', { project: title })}
                         />
 
-                        <div className="flex flex-wrap gap-3 mb-8">
+                        <ul aria-label="Technologies" className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
                             {tags.map((tag) => (
-                                <span
-                                    key={tag}
-                                    className="px-3 py-1 rounded-full text-sm font-medium bg-secondary/50 border border-secondary text-secondary-foreground"
-                                >
-                                    {tag}
-                                </span>
+                                <li key={tag}>{tag}</li>
                             ))}
-                        </div>
+                        </ul>
                     </div>
 
-                    <div className="relative aspect-video lg:aspect-square bg-gradient-to-br from-secondary/20 to-secondary/5 rounded-2xl border border-secondary/20 flex items-center justify-center p-8 overflow-hidden shadow-2xl">
-                        {heroImage ? heroImage : (
-                            <Code className="w-32 h-32 text-muted-foreground/20" />
-                        )}
-                    </div>
+                    {heroImage && (
+                        <div className="relative aspect-video overflow-hidden rounded-xl border border-border bg-card">
+                            {heroImage}
+                        </div>
+                    )}
                 </div>
 
                 {belowHero && <div className="mb-16">{belowHero}</div>}
@@ -100,16 +95,16 @@ export function ProjectLayout({
                 {/* Metrics Grid */}
                 {(metrics || isLoadingMetrics || metricsError) && (
                     <div className="mb-16">
-                        <div className="flex items-center justify-between mb-4">
+                        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
                             <h2 className="text-xl font-semibold">Key Performance Indicators</h2>
                             {metricsSource && (
                                 <div className="text-xs text-muted-foreground flex items-center gap-2">
                                     <span className={cn(
                                         "px-2 py-0.5 rounded-full border",
-                                        metricsSource === 'supabase' ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-500" :
-                                            metricsSource === 'local-files' ? "bg-amber-500/10 border-amber-500/20 text-amber-500" :
-                                                metricsSource === 'degraded' ? "bg-red-500/10 border-red-500/20 text-red-500" :
-                                                "bg-zinc-500/10 border-zinc-500/20 text-zinc-500"
+                                        metricsSource === 'supabase' ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-300" :
+                                            metricsSource === 'local-files' ? "bg-amber-500/10 border-amber-500/20 text-amber-800 dark:text-amber-300" :
+                                                metricsSource === 'degraded' ? "bg-red-500/10 border-red-500/20 text-red-700 dark:text-red-300" :
+                                                "bg-zinc-500/10 border-zinc-500/20 text-muted-foreground"
                                     )}>
                                         {metricsSource.toUpperCase().replace('-', ' ')}
                                     </span>
@@ -121,11 +116,11 @@ export function ProjectLayout({
                         </div>
 
                         {metricsError ? (
-                            <div className="bg-red-500/10 border border-red-500/20 text-red-500 p-4 rounded-xl text-sm">
+                            <div className="bg-red-500/10 border border-red-500/20 text-red-700 dark:text-red-300 p-4 rounded-xl text-sm">
                                 {metricsError}
                             </div>
                         ) : isLoadingMetrics ? (
-                            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 animate-pulse">
+                            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 motion-safe:animate-pulse">
                                 {[1, 2, 3, 4].map((i) => (
                                     <div key={i} className="bg-card border border-border p-6 rounded-xl h-28" />
                                 ))}
@@ -135,22 +130,23 @@ export function ProjectLayout({
                                 {metrics?.map((metric, index) => (
                                     <div
                                         key={index}
-                                        className="bg-card border border-border p-6 rounded-xl shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group"
+                                        className="min-w-0 border-t border-border p-3 sm:p-5"
                                     >
                                         <div className="flex items-center text-muted-foreground mb-2">
                                             {getIcon(metric.iconName, <Activity className="w-4 h-4 mr-2" />)}
                                             <span className="text-sm font-medium ml-2">{metric.label}</span>
                                         </div>
-                                        <div className="text-2xl md:text-3xl font-bold flex items-baseline gap-2">
+                                        <div className="break-words text-xl font-bold sm:text-2xl">
                                             {metric.value}
                                             {metric.trend && (
                                                 <span className={cn(
-                                                    "text-xs font-medium",
-                                                    metric.trend === 'up' ? "text-emerald-500" :
-                                                        metric.trend === 'down' ? "text-red-500" :
+                                                    "ml-2 text-xs font-medium",
+                                                    metric.trend === 'up' ? "text-emerald-700 dark:text-emerald-300" :
+                                                        metric.trend === 'down' ? "text-red-700 dark:text-red-300" :
                                                             "text-muted-foreground"
                                                 )}>
-                                                    {metric.trend === 'up' ? '↑' : metric.trend === 'down' ? '↓' : '→'}
+                                                    <span aria-hidden="true">{metric.trend === 'up' ? '↑' : metric.trend === 'down' ? '↓' : '→'}</span>
+                                                    <span className="sr-only">{metric.trend === 'up' ? 'Up' : metric.trend === 'down' ? 'Down' : 'Steady'}</span>
                                                 </span>
                                             )}
                                         </div>

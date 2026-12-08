@@ -3,12 +3,10 @@
 import {
   FormEvent,
   useEffect,
-  useMemo,
   useRef,
   useState,
-  type KeyboardEvent,
 } from 'react'
-import { Loader2, MessageSquareText, Send } from 'lucide-react'
+import { Loader2, Send } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 
 import { enrichMarkdownLinks } from '@/lib/chat/markdown-links'
@@ -18,12 +16,13 @@ import { CHAT_SCOPES } from '@/lib/chatbot/scopes'
 import type { ChatApiResponse, ChatScope, Citation } from '@/lib/chatbot/types'
 
 type ChatRole = 'user' | 'assistant'
+type DisplayCitation = Citation & { url?: string }
 
 type Message = {
   id: string
   role: ChatRole
   content: string
-  citations?: Citation[]
+  citations?: DisplayCitation[]
 }
 
 const createId = () =>
@@ -35,14 +34,6 @@ const citationLabels: Record<Citation['type'], string> = {
   supabase: 'Supabase',
   web: 'Web',
   model: 'Model',
-}
-
-const citationClasses: Record<Citation['type'], string> = {
-  doc: 'border-blue-500/20 bg-blue-500/10 text-blue-500',
-  bigquery: 'border-violet-500/20 bg-violet-500/10 text-violet-500',
-  supabase: 'border-emerald-500/20 bg-emerald-500/10 text-emerald-500',
-  web: 'border-amber-500/20 bg-amber-500/10 text-amber-500',
-  model: 'border-pink-500/20 bg-pink-500/10 text-pink-500',
 }
 
 export type ChatPanelProps = {
@@ -92,7 +83,7 @@ const markdownComponents = {
     </code>
   ),
   pre: ({ children }: { children?: React.ReactNode }) => (
-    <pre className="my-2 overflow-x-auto rounded bg-muted-foreground/10 p-2 font-mono text-xs">
+    <pre tabIndex={0} className="my-2 overflow-x-auto rounded bg-muted-foreground/10 p-2 font-mono text-xs">
       {children}
     </pre>
   ),
@@ -121,10 +112,10 @@ export function ChatPanel({
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const scrollAnchorRef = useRef<HTMLDivElement | null>(null)
-  const rootRef = useRef<HTMLDivElement | null>(null)
+  const messageListRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
 
-  const hasConversation = useMemo(() => messages.length > 1, [messages.length])
+  const hasConversation = messages.length > 1
 
   const scrollAreaClasses =
     messagesMaxHeightClass ??
@@ -133,14 +124,16 @@ export function ChatPanel({
       : 'max-h-[440px] overflow-y-auto')
 
   useEffect(() => {
-    scrollAnchorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
-  }, [messages, isLoading])
+    const list = messageListRef.current
+    if (hasConversation && list) list.scrollTop = list.scrollHeight
+  }, [hasConversation, messages, isLoading])
 
   const submitMessage = async (rawMessage: string) => {
     const message = rawMessage.trim()
     if (!message || isLoading) return
 
     onExpand?.()
+    inputRef.current?.focus()
 
     const userMessage: Message = {
       id: createId(),
@@ -209,52 +202,23 @@ export function ChatPanel({
     await submitMessage(input)
   }
 
-  const handlePanelKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== 'Tab' || !rootRef.current) return
-
-    const focusables = rootRef.current.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    )
-    if (focusables.length === 0) return
-
-    const first = focusables[0]
-    const last = focusables[focusables.length - 1]
-    const active = document.activeElement as HTMLElement | null
-
-    if (event.shiftKey) {
-      if (active === first || !rootRef.current.contains(active)) {
-        event.preventDefault()
-        last.focus()
-      }
-    } else if (active === last) {
-      event.preventDefault()
-      first.focus()
-    }
-  }
-
   const inner = (
     <>
       {showHeader && (
         <header className="shrink-0 space-y-2">
-          <div className="flex items-center gap-2 text-lg font-semibold">
-            <MessageSquareText className="h-5 w-5 text-primary" />
-            {title}
-          </div>
+          <h2 className="text-2xl font-bold">{title}</h2>
           <p className="text-sm text-muted-foreground">{subtitle}</p>
         </header>
       )}
 
       {!hasConversation && (
-        <div className="flex shrink-0 flex-wrap gap-2">
+        <div className="flex max-h-[24dvh] shrink-0 flex-wrap gap-2 overflow-y-auto px-1 py-1 md:max-h-none">
           {starterPrompts.map((prompt) => (
             <button
               key={prompt}
               type="button"
-              onClick={() => {
-                onExpand?.()
-                submitMessage(prompt)
-              }}
-              className="rounded-full border border-border bg-background px-3 py-1.5 text-xs text-muted-foreground transition hover:border-primary/40 hover:text-foreground"
+              onClick={() => void submitMessage(prompt)}
+              className="min-h-11 rounded-md border border-border bg-background px-3 py-2 text-left text-sm text-foreground hover:bg-muted"
               disabled={isLoading}
             >
               {prompt}
@@ -264,6 +228,10 @@ export function ChatPanel({
       )}
 
       <div
+        ref={messageListRef}
+        role="log"
+        aria-label="Chat messages"
+        tabIndex={hasConversation ? 0 : undefined}
         className={`space-y-3 rounded-lg border border-border/70 bg-background/40 p-3 ${scrollAreaClasses}`}
       >
         {messages.map((message) => (
@@ -275,6 +243,7 @@ export function ChatPanel({
                 : 'mr-8 bg-muted text-foreground'
             }`}
           >
+            <span className="sr-only">{message.role === 'user' ? 'You' : 'Assistant'}</span>
             <div
               className={
                 message.role === 'assistant'
@@ -293,50 +262,55 @@ export function ChatPanel({
             {message.role === 'assistant' &&
               message.citations &&
               message.citations.length > 0 && (
-                <div className="mt-3 space-y-2 border-t border-border/70 pt-2 text-xs">
-                  {message.citations.slice(0, 3).map((citation) => (
-                    <div key={`${message.id}-${citation.source}-${citation.title}`}>
-                      <div className="mb-1 flex items-center gap-2">
-                        <span
-                          className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-normal ${citationClasses[citation.type]}`}
-                        >
-                          {citationLabels[citation.type]}
+                <div className="mt-3 border-t border-border pt-2 text-sm">
+                  <p className="font-semibold">Sources</p>
+                  <ul className="list-none space-y-1">
+                    {message.citations.slice(0, 3).map(({ type, title, source, url }) => (
+                      <li key={`${type}-${source}-${title}`} className="break-words">
+                        {url && /^https?:\/\//i.test(url) ? (
+                          <a href={url} className="inline-block py-2 font-medium underline underline-offset-2">
+                            {title}
+                          </a>
+                        ) : (
+                          <span className="font-medium">{title}</span>
+                        )}
+                        <span className="block text-xs text-muted-foreground">
+                          {url ? citationLabels[type] : `${citationLabels[type]}: ${source.replace(/^docs\/(project-knowledge\/)?/, '')}`}
                         </span>
-                        <p className="font-medium">{citation.title}</p>
-                      </div>
-                      <p className="text-muted-foreground">
-                        {citation.source.replace(/^docs\/project-knowledge\//, '').replace(/^docs\//, '')}
-                      </p>
-                    </div>
-                  ))}
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               )}
           </article>
         ))}
 
-        {isLoading && (
-          <div className="mr-8 flex items-center gap-2 rounded-lg bg-muted p-3 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            Thinking...
-          </div>
-        )}
-        <div ref={scrollAnchorRef} className="h-px shrink-0" aria-hidden />
+        <div role="status">
+          {isLoading && (
+            <div className="flex items-center gap-2 px-1 text-sm text-muted-foreground">
+              <Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" />
+              Waiting for a response…
+            </div>
+          )}
+        </div>
       </div>
 
-      {error && <p className="shrink-0 text-xs text-red-500">{error}</p>}
+      {error && <p role="alert" className="shrink-0 text-sm text-red-700 dark:text-red-300">{error}</p>}
 
       <form
         onSubmit={handleSubmit}
         className="flex shrink-0 items-center gap-2"
       >
         <Input
-          className="min-w-0 flex-1"
+          ref={inputRef}
+          aria-label="Your question"
+          maxLength={4000}
+          className="h-11 min-w-0 flex-1 text-base"
           value={input}
           onChange={(event) => setInput(event.target.value)}
           placeholder={placeholder}
-          disabled={isLoading}
         />
-        <Button type="submit" disabled={isLoading || !input.trim()}>
+        <Button type="submit" aria-label="Send message" className="h-11 w-11 p-0" disabled={isLoading || !input.trim()}>
           <Send className="h-4 w-4" />
         </Button>
       </form>
@@ -345,14 +319,14 @@ export function ChatPanel({
 
   if (variant === 'floating') {
     return (
-      <div ref={rootRef} className="flex min-h-0 flex-1 flex-col gap-3" onKeyDown={handlePanelKeyDown}>
+      <div className="flex min-h-0 flex-1 flex-col gap-3">
         {inner}
       </div>
     )
   }
 
   return (
-    <div ref={rootRef} className="space-y-4" onKeyDown={handlePanelKeyDown}>
+    <div className="space-y-4">
       {inner}
     </div>
   )

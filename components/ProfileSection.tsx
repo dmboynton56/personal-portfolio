@@ -1,29 +1,25 @@
 import Image from 'next/image'
-import { Logo } from './Logo'
 import { TechBadges } from './TechBadges'
 
 export function ProfileSection() {
   return (
-    <section id="home" className="flex flex-1 flex-col items-center justify-center px-4 py-24 text-center md:py-28">
+    <section id="home" className="bg-background px-4 pb-14 pt-28 text-center md:pb-20 md:pt-36">
       <div className="max-w-4xl mx-auto">
-        <div className="mb-8 relative w-48 h-48 mx-auto">
+        <div className="mb-7 relative size-36 md:size-44 mx-auto">
           <Image
             src="/images/general/profile-picture.jpg"
             alt="Drew Boynton"
             fill
-            sizes="(max-width: 768px) 192px, 192px"
-            className="rounded-full object-cover shadow-xl"
+            sizes="(max-width: 767px) 144px, 176px"
+            className="rounded-full object-cover"
             priority
           />
         </div>
-        <div className="flex items-baseline justify-center gap-4 mb-4">
-          <h1 className="text-4xl md:text-5xl font-bold text-foreground">Drew Boynton</h1>
-          <Logo size={48} clickable className="translate-y-[8px]" />
-        </div>
-        <p className="text-xl md:text-2xl text-foreground/80 mb-6">Software/ML Engineer</p>
-        <p className="max-w-2xl mx-auto text-foreground/70">
-          I build production-focused ML and data products end to end, from feature pipelines and model inference
-          to APIs, frontend delivery, and automated monitoring.
+        <h1 className="mb-3 text-4xl font-bold tracking-tight text-foreground md:text-5xl">Drew Boynton</h1>
+        <p className="mb-5 text-xl text-foreground md:text-2xl">Software and ML Engineer</p>
+        <p className="mx-auto max-w-xl text-pretty leading-relaxed text-muted-foreground">
+          I build machine learning and data products, from the pipelines that feed models to the apps
+          people use and the monitoring that keeps them running.
         </p>
         <TechBadges />
       </div>

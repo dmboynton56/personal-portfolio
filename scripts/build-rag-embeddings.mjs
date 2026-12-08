@@ -7,14 +7,15 @@
  * - GCP_SERVICE_ACCOUNT_JSON / GCP_SERVICE_ACCOUNT_JSON_BASE64 for CI.
  */
 import fs from 'fs/promises'
+import { pathToFileURL } from 'node:url'
 import path from 'path'
 import { fileURLToPath } from 'url'
+import { hash, validVector, readManifest, writeArtifact } from './rag-artifacts.mjs'
 import { GoogleAuth } from 'google-auth-library'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const root = path.join(__dirname, '..')
-const docsRoot = path.join(root, 'docs')
-const manifestPath = path.join(root, 'public', 'data', 'rag_manifest.json')
+
 const outPath = path.join(root, 'public', 'data', 'rag_embeddings.json')
 
 async function loadEnvFile(filePath) {
@@ -44,89 +45,10 @@ await loadEnvFile(path.join(root, '.env'))
 
 const projectId = process.env.VERTEX_AI_PROJECT || process.env.GCP_PROJECT_ID || process.env.BIGQUERY_PROJECT_ID
 const location = process.env.VERTEX_AI_LOCATION || process.env.GCP_LOCATION || 'us-central1'
-const model = process.env.VERTEX_AI_EMBEDDING_MODEL || 'text-embedding-004'
+const { default: profile } = await import('../lib/chatbot/embedding-profile.cjs')
+const { model, taskType } = profile
 const batchSize = Number.parseInt(process.env.RAG_EMBEDDING_BATCH_SIZE || '16', 10)
-const taskType = 'RETRIEVAL_DOCUMENT'
 
-async function walkDocs(dir, acc = []) {
-  const entries = await fs.readdir(dir, { withFileTypes: true })
-  for (const entry of entries) {
-    const fullPath = path.join(dir, entry.name)
-    if (entry.isDirectory()) await walkDocs(fullPath, acc)
-    else if (entry.isFile() && (entry.name.endsWith('.md') || entry.name.endsWith('.txt'))) acc.push(fullPath)
-  }
-  return acc
-}
-
-function splitDoc(text) {
-  return text.split(/\n(?=##\s+)/g).map((chunk) => chunk.trim()).filter(Boolean)
-}
-
-function titleFor(source, content) {
-  const heading = content.match(/^#{1,6}\s+(.+)$/m)?.[1]?.trim()
-  return heading || source
-}
-
-async function loadManifestChunks() {
-  try {
-    const raw = await fs.readFile(manifestPath, 'utf8')
-    const manifest = JSON.parse(raw)
-    return Array.isArray(manifest) ? manifest : manifest.chunks || []
-  } catch {
-    return null
-  }
-}
-
-async function buildChunksFromDocs() {
-  const files = await walkDocs(docsRoot).catch(() => [])
-  const chunks = []
-  for (const file of files) {
-    const source = path.relative(root, file).split(path.sep).join('/')
-    const content = await fs.readFile(file, 'utf8')
-    splitDoc(content).forEach((chunk, index) => {
-      chunks.push({
-        id: `${source}#${index}`,
-        source,
-        title: titleFor(source, chunk),
-        content: chunk,
-        charCount: chunk.length
-      })
-    })
-  }
-  return chunks
-}
-
-async function buildChunksFromManifest() {
-  const manifestChunks = await loadManifestChunks()
-  if (!manifestChunks?.length) return buildChunksFromDocs()
-
-  const docCache = new Map()
-  const chunks = []
-  for (const manifestChunk of manifestChunks) {
-    const source = manifestChunk.source
-    if (!source) continue
-
-    if (!docCache.has(source)) {
-      const filePath = path.join(root, source)
-      const raw = await fs.readFile(filePath, 'utf8')
-      docCache.set(source, splitDoc(raw))
-    }
-
-    const index = Number.parseInt(String(manifestChunk.id || '').split('#').pop() || '0', 10)
-    const content = manifestChunk.content || docCache.get(source)?.[index]
-    if (!content) continue
-
-    chunks.push({
-      id: manifestChunk.id || `${source}#${index}`,
-      source,
-      title: manifestChunk.title || titleFor(source, content),
-      content,
-      charCount: content.length
-    })
-  }
-
-  return chunks
-}
 
 function parseJsonCredentials(raw) {
   if (!raw?.trim()) return undefined
@@ -188,7 +110,8 @@ async function embedBatch(texts, accessToken) {
     },
     body: JSON.stringify({
       instances: texts.map((content) => ({ content, task_type: taskType }))
-    })
+    }),
+    signal: AbortSignal.timeout(30000)
   })
 
   if (!response.ok) {
@@ -219,51 +142,43 @@ function chunkArray(values, size) {
   return chunks
 }
 
-async function main() {
-  if (!projectId) {
-    throw new Error('Set VERTEX_AI_PROJECT, GCP_PROJECT_ID, or BIGQUERY_PROJECT_ID before building embeddings.')
-  }
-
-  const chunks = await buildChunksFromManifest()
-  if (!chunks.length) throw new Error(`No docs chunks found under ${docsRoot}.`)
-
-  const accessToken = await getAccessToken()
-  const embeddedChunks = []
-  const batches = chunkArray(chunks, Number.isFinite(batchSize) && batchSize > 0 ? batchSize : 16)
-
-  for (let i = 0; i < batches.length; i += 1) {
-    const batch = batches[i]
-    const embeddings = await withRetry(() => embedBatch(batch.map((chunk) => chunk.content), accessToken))
-    if (embeddings.length !== batch.length || embeddings.some((embedding) => !Array.isArray(embedding))) {
-      throw new Error(`Embedding response shape mismatch for batch ${i + 1}.`)
+export async function buildEmbeddings(manifest, previous, embed, profileUsed = profile) {
+  const { chunks } = manifest
+  const vectors = new Map()
+  if (profileUsed.compatible(previous)) {
+    for (const chunk of previous.chunks) {
+      if (validVector(chunk.embedding)) vectors.set(hash(chunk.content), chunk.embedding)
     }
-    batch.forEach((chunk, index) => {
-      embeddedChunks.push({ ...chunk, embedding: embeddings[index] })
-    })
-    console.log(`Embedded batch ${i + 1}/${batches.length}`)
   }
-
-  await fs.mkdir(path.dirname(outPath), { recursive: true })
-  await fs.writeFile(
-    outPath,
-    JSON.stringify(
-      {
-        version: 1,
-        generatedAt: new Date().toISOString(),
-        provider: 'vertex-ai',
-        model,
-        taskType,
-        chunks: embeddedChunks
-      },
-      null,
-      2
-    ),
-    'utf8'
-  )
-  console.log(`Wrote ${embeddedChunks.length} embedded chunks to ${outPath}`)
+  const missing = [...new Map(chunks.filter(c => !vectors.has(c.contentHash)).map(c => [c.contentHash, c])).values()]
+  for (const batch of chunkArray(missing, batchSize > 0 ? batchSize : 16)) {
+    const embeddings = await withRetry(async () => {
+      const result = await embed(batch.map(c => c.content))
+      if (result.length !== batch.length || result.some(v => !validVector(v))) throw new Error('Embedding response shape mismatch')
+      return result
+    })
+    batch.forEach((chunk, i) => vectors.set(chunk.contentHash, embeddings[i]))
+  }
+  return { version: 3, provider: profileUsed.provider, model: profileUsed.model, revision: profileUsed.revision,
+    taskType: profileUsed.taskType, digest: manifest.digest,
+    chunks: chunks.map(({ id, source, title, content, contentHash }) => ({
+      id, source, title, content, embedding: vectors.get(contentHash)
+    })) }
 }
 
-main().catch((error) => {
-  console.error(error)
-  process.exit(1)
-})
+async function main() {
+  const manifest = await readManifest(root)
+  let previous
+  try { previous = JSON.parse(await fs.readFile(outPath, 'utf8')) }
+  catch (error) { if (error.code !== 'ENOENT') throw error }
+  let token
+  const artifact = await buildEmbeddings(manifest, previous, async texts => {
+    if (!projectId) throw new Error('Missing Vertex AI project for new passages')
+    token ??= await getAccessToken()
+    return embedBatch(texts, token)
+  })
+  await writeArtifact(outPath, artifact)
+  console.log(`Built embeddings for ${artifact.chunks.length} passages`)
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main()

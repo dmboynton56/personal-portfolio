@@ -59,11 +59,8 @@ function getValidMoves(state: State): number[] {
 function applyMove(state: State, pitIdx: number): {
   board: number[];
   nextPlayer: Player;
-  landedInOwnMancala: boolean;
-  gameOver: boolean;
 } {
-  const before = state.board;
-  const board = [...before];
+  const board = [...state.board];
   let stones = board[pitIdx];
   board[pitIdx] = 0;
   let idx = pitIdx;
@@ -80,9 +77,8 @@ function applyMove(state: State, pitIdx: number): {
   }
   const [start, end] = getPitRange(state.currentPlayer);
   const landedOnOwnSide = idx >= start && idx <= end;
-  const wasEmptyBefore = before[idx] === 0;
   const nowHasOne = board[idx] === 1;
-  if (landedOnOwnSide && wasEmptyBefore && nowHasOne) {
+  if (landedOnOwnSide && nowHasOne) {
     const oppIdx = TOTAL_PITS - 2 - idx;
     if (board[oppIdx] > 0) {
       const mancalaIdx = getMancalaIdx(state.currentPlayer);
@@ -93,96 +89,50 @@ function applyMove(state: State, pitIdx: number): {
   }
   const landedInOwnMancala = idx === getMancalaIdx(state.currentPlayer);
   const nextPlayer: Player = landedInOwnMancala ? state.currentPlayer : (state.currentPlayer === 1 ? 2 : 1);
-  const gameOver = isGameOver(board);
-  return { board, nextPlayer, landedInOwnMancala, gameOver };
+  return { board, nextPlayer };
 }
-function evaluateBoard(board: number[]): number {
-  const b = isGameOver(board) ? sweepRemainingStones([...board]) : board;
-  const p1 = b[getMancalaIdx(1)];
-  const p2 = b[getMancalaIdx(2)];
-  return p1 - p2;
+function storeDifference(board: number[]): number {
+  return board[getMancalaIdx(1)] - board[getMancalaIdx(2)];
 }
 class MancalaAI {
   constructor(public depth: number) {}
-  bestMove(state: State, useAlphaBeta = true): number | null {
-    const moves = getValidMoves(state);
-    if (moves.length === 0) return null;
+  bestMove(state: State): number | null {
+    if (isGameOver(state.board)) return null;
+    const maximizing = state.currentPlayer === 1;
     let bestMove: number | null = null;
-    let bestVal = state.currentPlayer === 1 ? -Infinity : Infinity;
-    for (const m of moves) {
-      const sim = applyMove(state, m);
-      const val = useAlphaBeta
-        ? this.alphaBeta(
-            { board: sim.board, currentPlayer: sim.nextPlayer },
-            this.depth - 1,
-            -Infinity,
-            Infinity
-          )
-        : this.minimax(
-            { board: sim.board, currentPlayer: sim.nextPlayer },
-            this.depth - 1
-          );
-      if (state.currentPlayer === 1) {
-        if (val > bestVal) { bestVal = val; bestMove = m; }
-      } else {
-        if (val < bestVal) { bestVal = val; bestMove = m; }
+    let best = maximizing ? -Infinity : Infinity;
+    for (const pit of getValidMoves(state)) {
+      const { board, nextPlayer } = applyMove(state, pit);
+      const score = this.alphaBeta(
+        { board, currentPlayer: nextPlayer }, this.depth - 1,
+        maximizing ? best : -Infinity, maximizing ? Infinity : best
+      );
+      if (maximizing ? score > best : score < best) {
+        best = score;
+        bestMove = pit;
       }
     }
     return bestMove;
   }
-  private minimax(state: State, depth: number): number {
-    if (depth === 0 || isGameOver(state.board)) {
-      return evaluateBoard(state.board);
-    }
-    const moves = getValidMoves(state);
-    if (moves.length === 0) return evaluateBoard(state.board);
-    const maximizing = state.currentPlayer === 1;
-    if (maximizing) {
-      let maxEval = -Infinity;
-      for (const m of moves) {
-        const { board, nextPlayer } = applyMove(state, m);
-        const evalVal = this.minimax({ board, currentPlayer: nextPlayer }, depth - 1);
-        if (evalVal > maxEval) maxEval = evalVal;
-      }
-      return maxEval;
-    } else {
-      let minEval = Infinity;
-      for (const m of moves) {
-        const { board, nextPlayer } = applyMove(state, m);
-        const evalVal = this.minimax({ board, currentPlayer: nextPlayer }, depth - 1);
-        if (evalVal < minEval) minEval = evalVal;
-      }
-      return minEval;
-    }
-  }
   private alphaBeta(state: State, depth: number, alpha: number, beta: number): number {
-    if (depth === 0 || isGameOver(state.board)) {
-      return evaluateBoard(state.board);
-    }
-    const moves = getValidMoves(state);
-    if (moves.length === 0) return evaluateBoard(state.board);
+    if (isGameOver(state.board)) return storeDifference(sweepRemainingStones(state.board));
+    if (depth === 0) return storeDifference(state.board);
+
     const maximizing = state.currentPlayer === 1;
-    if (maximizing) {
-      let value = -Infinity;
-      for (const m of moves) {
-        const { board, nextPlayer } = applyMove(state, m);
-        const evalVal = this.alphaBeta({ board, currentPlayer: nextPlayer }, depth - 1, alpha, beta);
-        if (evalVal > value) value = evalVal;
-        if (value > alpha) alpha = value;
-        if (alpha >= beta) break;
+    let best = maximizing ? -Infinity : Infinity;
+    for (const pit of getValidMoves(state)) {
+      const { board, nextPlayer } = applyMove(state, pit);
+      const score = this.alphaBeta({ board, currentPlayer: nextPlayer }, depth - 1, alpha, beta);
+      if (maximizing) {
+        best = Math.max(best, score);
+        alpha = Math.max(best, alpha);
+      } else {
+        best = Math.min(best, score);
+        beta = Math.min(best, beta);
       }
-      return value;
-    } else {
-      let value = Infinity;
-      for (const m of moves) {
-        const { board, nextPlayer } = applyMove(state, m);
-        const evalVal = this.alphaBeta({ board, currentPlayer: nextPlayer }, depth - 1, alpha, beta);
-        if (evalVal < value) value = evalVal;
-        if (value < beta) beta = value;
-        if (alpha >= beta) break;
-      }
-      return value;
+      if (alpha >= beta) break;
     }
+    return best;
   }
 }
 
@@ -232,14 +182,15 @@ export default function MancalaGame() {
       setSuggestedPit(null);
       // Update Supabase stats
       try {
-        await fetch('/api/mancala-stats', {
+        const saved = await fetch('/api/mancala-stats', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ winner: getWinner(nextBoard) })
         });
+        if (!saved.ok) throw new Error();
         fetchStats(); // Refresh stats after update
-      } catch (err) {
-        // Optionally handle error
+      } catch {
+        setStatsError('Game finished. The win tracker could not save this result.');
       }
       return;
     }
@@ -275,11 +226,11 @@ export default function MancalaGame() {
   }, [vsAI, gameOver, currentPlayer, board, ai]);
 
   return (
-    <div className="w-full h-full flex flex-col items-center justify-center bg-background py-8">
-      <div className="flex flex-row items-center justify-center gap-8">
+    <div className="w-full flex flex-col items-center justify-center bg-background py-4">
+      <div className="flex w-full flex-col items-center justify-center gap-3 xl:flex-row xl:gap-6">
         {/* Left: Play vs AI toggle */}
         <div className="flex flex-col items-center justify-center min-w-[160px]">
-          <label className="flex items-center gap-3 text-lg font-semibold select-none">
+          <label className="flex min-h-11 items-center gap-3 text-lg font-semibold select-none">
             <input
               type="checkbox"
               checked={vsAI}
@@ -290,16 +241,14 @@ export default function MancalaGame() {
           </label>
         </div>
         {/* Center: Board */}
-        <div className="bg-[#e7cba9] rounded-3xl shadow-2xl px-6 py-5 flex items-center border-4 border-[#b48457]">
+        <div className="bg-[#e7cba9] rounded-2xl shadow-lg p-1 sm:p-3 flex flex-col sm:flex-row items-center gap-2 border-2 border-[#b48457]">
           {/* Left Mancala */}
-          <MancalaPit stones={board[PITS_PER_PLAYER]} />
+          <MancalaPit player={1} stones={board[PITS_PER_PLAYER]} />
           {/* Main pits */}
-          <div className="flex flex-col mx-4">
+          <div className="flex flex-col gap-2">
             {/* Top row (Player 2 pits) */}
-            <div className="flex flex-row justify-center mb-3">
+            <div className="flex flex-row justify-center gap-0.5 sm:gap-2">
               {Array.from({ length: PITS_PER_PLAYER }, (_, i) => PITS_PER_PLAYER + 1 + i)
-                .slice()
-                .reverse()
                 .map((pitIndex) => (
                   <Pit
                     key={pitIndex}
@@ -307,12 +256,12 @@ export default function MancalaGame() {
                     pitIndex={pitIndex}
                     suggested={suggestedPit === pitIndex}
                     onClick={() => handlePitClick(pitIndex)}
-                    clickable={!gameOver && currentPlayer === 2 && isValidMove(board, pitIndex, 2)}
+                    clickable={!vsAI && !gameOver && currentPlayer === 2 && isValidMove(board, pitIndex, 2)}
                   />
                 ))}
             </div>
             {/* Bottom row (Player 1 pits) */}
-            <div className="flex flex-row justify-center mt-3">
+            <div className="flex flex-row justify-center gap-0.5 sm:gap-2">
               {Array.from({ length: PITS_PER_PLAYER }, (_, i) => PITS_PER_PLAYER - 1 - i).map((pitIndex) => (
                 <Pit
                   key={pitIndex}
@@ -326,7 +275,7 @@ export default function MancalaGame() {
             </div>
           </div>
           {/* Right Mancala */}
-          <MancalaPit stones={board[TOTAL_PITS - 1]} />
+          <MancalaPit player={2} stones={board[TOTAL_PITS - 1]} />
         </div>
         {/* Right: Win tracker */}
         <div className="flex flex-col items-center justify-center min-w-[180px]">
@@ -347,11 +296,11 @@ export default function MancalaGame() {
         </div>
       </div>
       {/* Buttons below the board */}
-      <div className="flex gap-6 mt-8">
-        <button className="btn bg-[#7c5a36] text-white px-8 py-3 rounded text-lg font-bold shadow hover:bg-[#a67c52] transition" onClick={restart}>Restart</button>
-        <button className="btn bg-yellow-500 text-white px-8 py-3 rounded text-lg font-bold shadow hover:bg-yellow-600 transition" onClick={suggest}>Suggest Move</button>
+      <div className="flex flex-wrap justify-center gap-2 mt-4">
+        <button className="btn bg-[#7c5a36] text-white px-4 py-3 rounded text-lg font-bold shadow hover:bg-[#a67c52] transition" onClick={restart}>Restart</button>
+        <button className="btn bg-yellow-500 text-white px-4 py-3 rounded text-lg font-bold shadow hover:bg-yellow-600 transition" onClick={suggest}>Suggest Move</button>
       </div>
-      <div className="mt-8 text-lg font-bold text-[#7c5a36] text-center">
+      <div className="mt-4 text-lg font-bold text-foreground text-center">
         {gameOver ? (
           <span>
             {winner === 0 ? "It's a tie!" : `Player ${winner} wins!`}
@@ -375,38 +324,29 @@ function Pit({ stones, pitIndex, suggested = false, onClick, clickable = false }
 }) {
   return (
     <button
-      className={`relative flex items-center justify-center w-14 h-14 rounded-full shadow-md mx-2 transition-transform
+      className={`relative flex items-center justify-center size-11 sm:size-14 shrink-0 rounded-full shadow-md transition-transform
         ${clickable ? 'hover:scale-105 cursor-pointer' : 'cursor-default opacity-70'}
         ${suggested ? 'ring-4 ring-yellow-400 ring-offset-2' : ''}
       `}
-      onClick={clickable ? onClick : undefined}
+      aria-label={`Player ${pitIndex < PITS_PER_PLAYER ? 1 : 2}, pit ${(pitIndex % (PITS_PER_PLAYER + 1)) + 1}, ${stones} stones${suggested ? ', suggested' : ''}`}
+      onClick={onClick}
       disabled={!clickable}
       type="button"
       style={{ background: '#7c5a36' }}
     >
-      <div className="absolute flex flex-wrap justify-center items-center w-full h-full">
+      <div className="absolute inset-0 flex flex-wrap content-center justify-center items-center overflow-hidden rounded-full">
         {Array.from({ length: stones }).map((_, i) => (
-          <span key={i} className="w-3 h-3 rounded-full bg-[#f5f3ee] shadow-sm m-0.5" style={{ boxShadow: '2px 2px 6px 0px #bfa77a' }} />
+          <span key={i} className="size-2 sm:size-3 rounded-full bg-[#f5f3ee] shadow-sm m-0.5" style={{ boxShadow: '2px 2px 6px 0px #bfa77a' }} />
         ))}
       </div>
     </button>
   );
 }
 
-function MancalaPit({ stones }: { stones: number }) {
+function MancalaPit({ player, stones }: { player: Player; stones: number }) {
   return (
-    <div
-      className="relative flex items-center justify-center w-20 h-40 bg-[#7c5a36] rounded-3xl shadow-lg mx-2"
-    >
-      <div className="absolute flex flex-wrap justify-center items-center w-full h-full">
-        {Array.from({ length: stones }).map((_, i) => (
-          <span
-            key={i}
-            className="w-3 h-3 rounded-full bg-[#f5f3ee] shadow-sm m-0.5"
-            style={{ boxShadow: "2px 2px 6px 0px #bfa77a" }}
-          />
-        ))}
-      </div>
+    <div className="rounded-xl bg-[#7c5a36] px-3 py-1 text-center text-sm font-semibold text-white sm:flex sm:min-h-32 sm:flex-col sm:justify-center">
+      <span>P{player} store </span><span>{stones}</span>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { usePathname } from 'next/navigation'
 import { Menu } from 'lucide-react'
 import { NavigationOverlay } from './NavigationOverlay'
 import { ThemeToggle } from './ThemeToggle'
@@ -8,6 +9,7 @@ import { Logo } from './Logo'
 import { Button } from './ui/button'
 
 export function Header() {
+  const isHome = usePathname() === '/'
   const [isOpen, setIsOpen] = useState(false)
 
   return (
@@ -22,13 +24,16 @@ export function Header() {
           variant="ghost"
           size="icon"
           onClick={() => setIsOpen(true)}
-          className="text-foreground hover:text-foreground/80 transition-colors"
+          aria-haspopup="dialog"
+          aria-expanded={isOpen}
+          aria-controls="site-menu"
+          className="h-11 w-11 text-foreground hover:text-foreground/80"
         >
           <Menu className="h-6 w-6" />
           <span className="sr-only">Open menu</span>
         </Button>
       </div>
-      <NavigationOverlay isOpen={isOpen} onClose={() => setIsOpen(false)} />
+      <NavigationOverlay isHome={isHome} isOpen={isOpen} onClose={() => setIsOpen(false)} />
     </header>
   )
 }

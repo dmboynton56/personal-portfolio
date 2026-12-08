@@ -4,10 +4,9 @@ import { useRef, useEffect, useState, useCallback } from 'react'
 import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import Link from 'next/link'
-import { Search, Send } from 'lucide-react'
+import { Search } from 'lucide-react'
 import { DeviceFrameset } from 'react-device-frameset'
 import '@/styles/device-frames.css'
-import { BorderBeam } from '@/components/ui/border-beam'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ProjectActionButtons } from '@/components/ProjectActionButtons'
@@ -93,12 +92,12 @@ interface PlayerPrediction {
   reasoning: string[]
 }
 
-const mockProjects: Project[] = [
+const projects: Project[] = [
   {
     id: 'sports-edge',
-    title: 'Sports Edge: Multi-League Sports Modeling 🏈',
+    title: 'Sports Edge',
     description:
-      'Production ops dashboard with graded predictions, data-quality monitoring, and fail-closed sportsbook price checks. BigQuery warehouse, Cloud Run serving, GitHub Actions pipelines. Covers NBA, NFL, MLB, PGA, CBB, and World Cup modeling workflows.',
+      'A sports modeling system for NBA, NFL, MLB, PGA, college basketball, and World Cup matches. Its public dashboard shows graded predictions and data quality, and withholds sportsbook prices that fail freshness checks.',
     category: 'flagship',
     type: 'desktop',
     image: '/images/projects/sports-edge/dashboard-screenshot.png',
@@ -109,9 +108,8 @@ const mockProjects: Project[] = [
     ],
     technologies: ['Python', 'Scikit-learn', 'LightGBM', 'Supabase', 'Next.js', 'Sports Analytics'],
     proofPoints: [
-      'Public ops dashboard with graded predictions and data quality monitoring',
-      'BigQuery warehouse + Supabase serving + Cloud Run APIs',
-      'Daily automated pipelines across NBA, NFL, MLB, PGA, CBB, World Cup'
+      'BigQuery stores historical data and evaluations. Supabase serves the public dashboard.',
+      'Cloud Run serves the APIs and GitHub Actions runs the data pipelines.',
     ],
     isInteractive: false,
     caseStudyUrl: '/projects/sports-edge',
@@ -120,9 +118,9 @@ const mockProjects: Project[] = [
   },
   {
     id: 'llm-advisor',
-    title: 'LLM Advisor: Paper-Trading Ops Dashboard 🤖',
+    title: 'LLM Advisor',
     description:
-      'Paper-trading ops dashboard with live decision ledger, win-rate tracking, and LLM veto logs (OpenAI gpt-5.4-nano). LLM adds context and adjusts thresholds; rules keep control. Alpaca paper account, Supabase telemetry, real-time heartbeat monitoring.',
+      'A paper-trading system that uses OpenAI gpt-5.4-nano to interpret market conditions and adjust thresholds. A rules engine enforces risk limits and sends simulated orders through Alpaca.',
     category: 'flagship',
     type: 'desktop',
     image: '/images/projects/llm-advisor/dashboard-screenshot.png',
@@ -134,9 +132,8 @@ const mockProjects: Project[] = [
     ],
     technologies: ['Python', 'OpenAI API', 'Alpaca', 'Pandas', 'Backtesting'],
     proofPoints: [
-      'Live ops dashboard with decision ledger and LLM veto logs',
-      'Paper equity, win rate, and trade outcomes tracked in real-time',
-      'LLM adjusts thresholds; rules enforce risk limits'
+      'The dashboard records trade decisions, including LLM vetoes.',
+      'Supabase telemetry tracks paper equity, trade outcomes, and agent health.',
     ],
     isInteractive: false,
     caseStudyUrl: '/projects/llm-advisor',
@@ -145,9 +142,9 @@ const mockProjects: Project[] = [
   },
   {
     id: 'matchpoint',
-    title: 'MatchPoint: AI Job Matcher 🎯',
+    title: 'MatchPoint',
     description:
-      'AI job matcher: daily ingestion from 70 Greenhouse boards, two-stage embedding + LLM matching against your resume.',
+      'Matches resumes against jobs collected daily from Greenhouse boards. Vector search retrieves candidates and an LLM scores fit against the job description.',
     category: 'flagship',
     type: 'desktop',
     image: '/images/projects/matchpoint/dashboard-screenshot.png',
@@ -159,9 +156,9 @@ const mockProjects: Project[] = [
     ],
     technologies: ['React 19', 'FastAPI', 'OpenAI', 'Turso', 'Supabase', 'Vercel'],
     proofPoints: [
-      '5,867 live jobs corpus refreshed daily',
-      '8-dimension LLM fit scoring with grounded highlights',
-      'Sub-10ms vector search via precomputed embedding matrix'
+      'The July 2, 2026 snapshot counted 5,867 jobs from 70 Greenhouse boards.',
+      'Fit scores cover eight dimensions and cite details from the job listing.',
+      'A precomputed embedding matrix supports vector retrieval.'
     ],
     isInteractive: false,
     caseStudyUrl: '/projects/matchpoint',
@@ -170,9 +167,9 @@ const mockProjects: Project[] = [
   },
   {
     id: 'nba-hof-predictor',
-    title: 'NBA Hall of Fame Predictor 🏀',
+    title: 'NBA Hall of Fame Predictor',
     description:
-      'Interactive machine learning model that estimates NBA players\' Hall of Fame chances from career production, peak impact, longevity, and award history. Features real-time player lookup and detailed prediction analysis using XGBoost trained on 5,250+ players since 1976. Try entering any NBA player name!',
+      'An XGBoost model estimates Hall of Fame probability from career production, peak impact, longevity, and awards. Look up a player in the dataset to see their estimate and top factors.',
     category: 'flagship',
     type: 'desktop',
     image: '/images/projects/nba-hof-top-20.png',
@@ -186,17 +183,16 @@ const mockProjects: Project[] = [
     technologies: ['Python', 'XGBoost', 'Next.js', 'TypeScript', 'Basketball Analytics'],
     proofPoints: [
       '5,250+ historical player careers',
-      'Interactive probability search for any player',
-      'Feature-level model reasoning on each prediction'
+      'Player lookup with feature-level explanations',
     ],
     isInteractive: true,
     caseStudyUrl: '/projects/nba-hof'
   },
   {
     id: 'personal-portfolio',
-    title: 'My Personal Portfolio Website',
+    title: 'Personal Portfolio',
     description:
-      'What started as a portfolio site grew into its own project - TypeScript and Next.js up front, Supabase and BigQuery underneath. Flagship projects use stats-screen laptop displays and link out to live ops dashboards; includes a Gemini-powered chatbot (Vertex AI, RAG over this site\'s content).',
+      'This Next.js site brings together case studies, interactive demos, and project metrics from Supabase and BigQuery. The portfolio chat uses Gemini on Vertex AI to answer questions with project sources.',
     category: 'flagship',
     type: 'desktop',
     image: '/images/projects/personal-portfolio-hero.png',
@@ -208,16 +204,16 @@ const mockProjects: Project[] = [
   },
   {
     id: 'mancala-ai',
-    title: 'Mancala AI with Game Theory (Try to beat the AI!)',
+    title: 'Mancala AI',
     description:
-      'Intelligent Mancala game implementing minimax algorithm with alpha-beta pruning optimization. The AI evaluates game states 5 moves ahead, achieving 70-80% win rate against random opponents with 10x performance improvement through pruning. Features Monte Carlo simulation analysis for strategic validation.',
+      'Play Mancala against an AI that searches up to eight plies using minimax with alpha-beta pruning. Each ply is one move. The original class project explored a shallower five-ply search and used Monte Carlo simulation to evaluate strategy.',
     category: 'additional',
     type: 'desktop',
     image: '/images/projects/Mancala-Output.png',
     images: [
       '/images/projects/Mancala-Output.png',
       '/images/projects/Mancala-Workflow.JPG',
-      '/images/projects/Mancala-4.JPG',
+      '/images/projects/mancala-4.JPG',
       '/images/projects/Mancala-1.JPG',
       '/images/projects/Mancala-2.JPG',
       '/images/projects/Mancala-3.JPG'
@@ -229,7 +225,7 @@ const mockProjects: Project[] = [
     id: 'houseclusters',
     title: 'Advanced Data Cluster Sorting',
     description:
-      'Project for my Advanced Data Science class. This project was a individual effort to sort data into clusters based on their similarity. We used a variety of data structures and algorithms to achieve this.',
+      'An Advanced Data Science class project that groups similar records with Gaussian mixture models.',
     category: 'additional',
     type: 'desktop',
     image: '/images/projects/project3-1.JPG',
@@ -240,7 +236,7 @@ const mockProjects: Project[] = [
     id: 'project1',
     title: 'CU Boulder Police Department Heatmap',
     description:
-      'A simple heatmap of the CU Boulder Police Department data and its most common location occurrences.',
+      'A heatmap showing where incidents in CU Boulder Police Department data were most frequently reported.',
     category: 'additional',
     type: 'desktop',
     image: '/images/projects/project1-1.JPG',
@@ -249,9 +245,9 @@ const mockProjects: Project[] = [
   },
   {
     id: 'simplefitness',
-    title: 'Simple Fitness (Tracking App!)',
+    title: 'Simple Fitness',
     description:
-      'A native iOS app for tracking strength training and cardio workouts. Built with Swift and CoreData, this was a fun introduction to iOS development and its ecosystem compatibility. This was more a fun project just to learn more about iOS development and its language capabilities. ',
+      'A native iOS app for logging strength and cardio workouts, built with Swift and Core Data.',
     category: 'additional',
     type: 'mobile',
     image: '/images/projects/simplefitness-1.png',
@@ -261,18 +257,16 @@ const mockProjects: Project[] = [
       '/images/projects/simplefitness-3.png',
       '/images/projects/simplefitness-4.png'
     ],
-    technologies: ['Xcode', 'Swift', 'CoreData']
+    technologies: ['Xcode', 'Swift', 'Core Data']
   }
 ]
 
-const flagshipProjects = mockProjects.filter((project) => project.category === 'flagship')
-const additionalProjects = mockProjects.filter((project) => project.category === 'additional')
+const flagshipProjects = projects.filter((project) => project.category === 'flagship')
+const additionalProjects = projects.filter((project) => project.category === 'additional')
 const orderedProjects = [...flagshipProjects, ...additionalProjects]
 
 export function WorkSection() {
-  const observerRefs = useRef<(HTMLDivElement | null)[]>([])
   const { visibleProjectIds, observeProjectEl } = useVisibleProjects()
-  const [isCarouselOpen, setIsCarouselOpen] = useState(false)
   const [selectedProject, setSelectedProject] = useState<Project | null>(null)
 
   const [nbaInput, setNbaInput] = useState('')
@@ -282,33 +276,34 @@ export function WorkSection() {
   const [nbaSearchSuggestions, setNbaSearchSuggestions] = useState<string[]>([])
   const [nbaPredictions, setNbaPredictions] = useState<Record<string, PlayerPrediction>>({})
   const [nbaDataLoading, setNbaDataLoading] = useState(false)
-  const nbaPredictionsLoadedRef = useRef(false)
-  const nbaLoadPromiseRef = useRef<Promise<void> | null>(null)
+  const [nbaDataError, setNbaDataError] = useState(false)
+  const nbaPredictionsRef = useRef<Record<string, PlayerPrediction> | null>(null)
+  const nbaLoadPromiseRef = useRef<Promise<Record<string, PlayerPrediction> | null> | null>(null)
 
   const ensureNbaPredictionsLoaded = useCallback(async () => {
-    if (nbaPredictionsLoadedRef.current) return
-    if (nbaLoadPromiseRef.current) {
-      await nbaLoadPromiseRef.current
-      return
-    }
-    const p = (async () => {
-      setNbaDataLoading(true)
+    if (nbaPredictionsRef.current) return nbaPredictionsRef.current
+    if (nbaLoadPromiseRef.current) return nbaLoadPromiseRef.current
+
+    setNbaDataLoading(true)
+    setNbaDataError(false)
+    const request = (async () => {
       try {
         const response = await fetch('/data/nba_hof_predictions.json')
-        if (response.ok) {
-          const data = await response.json()
-          setNbaPredictions(data)
-          nbaPredictionsLoadedRef.current = true
-        }
-      } catch (error) {
-        console.error('Error loading NBA predictions:', error)
+        if (!response.ok) throw new Error(`Player dataset returned ${response.status}`)
+        const data: Record<string, PlayerPrediction> = await response.json()
+        nbaPredictionsRef.current = data
+        setNbaPredictions(data)
+        return data
+      } catch {
+        setNbaDataError(true)
+        return null
       } finally {
         setNbaDataLoading(false)
         nbaLoadPromiseRef.current = null
       }
     })()
-    nbaLoadPromiseRef.current = p
-    await p
+    nbaLoadPromiseRef.current = request
+    return request
   }, [])
 
   useEffect(() => {
@@ -316,36 +311,8 @@ export function WorkSection() {
     void ensureNbaPredictionsLoaded()
   }, [visibleProjectIds, ensureNbaPredictionsLoaded])
 
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('opacity-100', 'translate-y-0')
-            entry.target.classList.remove('opacity-0', 'translate-y-10')
-          }
-        })
-      },
-      {
-        threshold: 0.1,
-        rootMargin: '-50px'
-      }
-    )
-
-    observerRefs.current.forEach((ref) => {
-      if (ref) observer.observe(ref)
-    })
-
-    return () => {
-      observerRefs.current.forEach((ref) => {
-        if (ref) observer.unobserve(ref)
-      })
-    }
-  }, [])
-
   const handleImageClick = (project: Project) => {
     setSelectedProject(project)
-    setIsCarouselOpen(true)
   }
 
   const getNbaSearchSuggestions = (query: string) => {
@@ -382,20 +349,22 @@ export function WorkSection() {
     setNbaNoResults(false)
     setNbaCurrentPrediction(null)
 
-    await ensureNbaPredictionsLoaded()
-
-    await new Promise((resolve) => setTimeout(resolve, 800))
+    const predictions = await ensureNbaPredictionsLoaded()
+    if (!predictions) {
+      setNbaIsLoading(false)
+      return
+    }
 
     const playerKey = searchQuery.toLowerCase().trim()
-    let prediction = nbaPredictions[playerKey]
+    let prediction = predictions[playerKey]
 
     if (!prediction) {
-      const fuzzyMatch = Object.keys(nbaPredictions).find(
+      const fuzzyMatch = Object.keys(predictions).find(
         (key) =>
-          key.includes(playerKey) || nbaPredictions[key].player.toLowerCase().includes(playerKey)
+          key.includes(playerKey) || predictions[key].player.toLowerCase().includes(playerKey)
       )
       if (fuzzyMatch) {
-        prediction = nbaPredictions[fuzzyMatch]
+        prediction = predictions[fuzzyMatch]
       }
     }
 
@@ -413,33 +382,23 @@ export function WorkSection() {
   const renderStatsScreen = (project: Project) => (
     <Link
       href={project.caseStudyUrl!}
-      aria-label={`View ${project.title} case study`}
-      className="relative flex h-full w-full cursor-pointer items-center justify-center transition-transform hover:scale-[1.02] group"
+      aria-label={`Read the ${project.title} case study`}
+      className="relative block aspect-video w-full overflow-hidden rounded-lg border border-border bg-zinc-900"
     >
-      <DevicePreview className={DESKTOP_DEVICE_PREVIEW_CLASS}>
-        <DeviceFrameset device="MacBook Pro" color="silver">
-          <div className="relative h-[800px] w-[1280px] overflow-hidden bg-background">
-            <div className="absolute inset-[8px] overflow-hidden">
-              <Image
-                src={project.image}
-                alt={project.title}
-                fill
-                sizes={PROJECT_IMAGE_SIZES}
-                className="object-cover"
-              />
-            </div>
-          </div>
-          <div className="bottom-bar" />
-        </DeviceFrameset>
-      </DevicePreview>
-      <div className="pointer-events-none absolute inset-0 rounded-xl bg-background/10 opacity-0 transition-opacity group-hover:opacity-100" />
+      <Image
+        src={project.image}
+        alt=""
+        fill
+        sizes={PROJECT_IMAGE_SIZES}
+        className="object-contain object-top"
+      />
     </Link>
   )
 
   const renderInteractivePlaceholder = (project: Project) => (
     <div
       className={`relative mx-auto w-full flex items-center justify-center ${
-        project.type === 'desktop' ? 'h-[500px] mt-8' : 'h-[600px] flex items-center justify-center'
+        project.type === 'desktop' ? 'aspect-video max-w-3xl' : 'h-[34rem]'
       }`}
     >
       <button
@@ -455,7 +414,7 @@ export function WorkSection() {
           className="object-contain p-6"
         />
         <span className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-background/90 px-4 py-1.5 text-xs font-medium text-muted-foreground shadow">
-          Scroll to load interactive demo
+          View project images
         </span>
       </button>
     </div>
@@ -463,179 +422,123 @@ export function WorkSection() {
 
   return (
     <>
-      <section id="work-detail" className="min-h-screen bg-background-alt py-24 pt-12 md:pt-16">
-        <div className="max-w-6xl mx-auto px-4 md:px-8">
-          <div className="space-y-64">
-            {orderedProjects.map((project, index) => (
-              <div
+      <section id="work-detail" aria-labelledby="work-detail-title" className="bg-background py-12 md:py-16">
+        <div className="mx-auto max-w-6xl px-4 md:px-8">
+          <h2 id="work-detail-title" className="text-3xl font-bold tracking-tight md:text-4xl">Project notes</h2>
+          <div className="divide-y divide-border">
+            {orderedProjects.map((project) => (
+              <article
                 key={project.id}
-                ref={(el) => {
-                  observerRefs.current[index] = el
-                  observeProjectEl(project.id, el)
-                }}
-                className="opacity-0 translate-y-10 transition-all duration-1000 ease-out"
+                id={project.id}
+                data-rag-card={project.id}
+                ref={(el) => observeProjectEl(project.id, el)}
+                className="py-10 md:py-14"
               >
-                {index === 0 && (
-                  <div className="mb-12">
-                    <h3 className="text-2xl md:text-3xl font-semibold text-foreground">Flagship Systems</h3>
-                    <p className="text-muted-foreground mt-2">
-                      End-to-end systems with measurable outcomes, live interfaces, and automated data pipelines.
-                    </p>
-                  </div>
-                )}
-                {index === flagshipProjects.length && (
-                  <div className="mb-12 border-t border-border pt-12">
-                    <h3 className="text-2xl md:text-3xl font-semibold text-foreground">Additional Projects</h3>
-                    <p className="text-muted-foreground mt-2">
-                      Smaller builds and experiments that highlight breadth across data science, frontend, and algorithmic thinking.
-                    </p>
-                  </div>
-                )}
-                <div
-                  className={`grid grid-cols-1 gap-16 ${project.type === 'desktop' ? '' : 'md:grid-cols-2 md:items-center'}`}
-                >
-                  <div className="relative rounded-xl p-[2px] bg-gradient-to-r from-accent/80 via-accent/60 to-accent/80 shadow-[0_0_25px_rgba(0,0,0,0.25)] hover:shadow-[0_0_30px_rgba(0,0,0,0.3)] transition-shadow">
-                    <div className={`bg-background-emphasis p-12 rounded-xl relative overflow-hidden group`}>
-                      <BorderBeam
-                        colorFrom="hsl(var(--accent))"
-                        colorTo="hsl(var(--accent))"
-                        duration={4}
-                        size={100}
-                        borderWidth={1}
-                      />
-                      <div className="relative z-10">
-                        <h3 className="text-2xl font-bold text-foreground mb-6">{project.title}</h3>
-                        <p className="text-muted-foreground mb-8">{project.description}</p>
-                        {project.proofPoints && project.proofPoints.length > 0 && (
-                          <ul className="space-y-2 mb-8 text-sm text-foreground/85">
-                            {project.proofPoints.map((point) => (
-                              <li key={point} className="flex items-start gap-2">
-                                <span className="text-accent mt-[2px]">-</span>
-                                <span>{point}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-
-                        <ProjectActionButtons
-                          caseStudyUrl={project.caseStudyUrl}
-                          liveUrl={project.liveUrl}
-                          liveUrlLabel={project.liveUrlLabel}
-                          className="mb-8"
-                        />
-
-                        <div className="flex flex-wrap gap-2 mb-8">
-                          {project.technologies.map((tech) => (
-                            <span
-                              key={tech}
-                              className="px-3 py-1 rounded-full shine-border group/tag transition-all duration-300 hover:scale-[1.02]"
-                              style={{ '--shine-degree': '45deg' } as React.CSSProperties}
-                            >
-                              <span className="relative z-10 text-muted-foreground group-hover/tag:text-foreground text-sm transition-colors">
-                                {tech}
-                              </span>
-                            </span>
-                          ))}
-                        </div>
-                      </div>
+                <div className="grid min-w-0 grid-cols-1 gap-6">
+                  <div className="max-w-3xl">
+                    <div data-rag-description>
+                      <h3 className="mb-3 text-2xl font-bold text-foreground">{project.title}</h3>
+                      <p className="text-pretty leading-relaxed text-muted-foreground">{project.description}</p>
+                      {project.proofPoints && project.proofPoints.length > 0 && (
+                        <ul className="mt-4 list-disc space-y-1 pl-5 text-sm leading-relaxed">
+                          {project.proofPoints.map((point) => <li key={point}>{point}</li>)}
+                        </ul>
+                      )}
+                      <ul aria-label="Technologies" className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                        {project.technologies.map((tech) => <li key={tech}>{tech}</li>)}
+                      </ul>
                     </div>
+
+                    <ProjectActionButtons
+                      caseStudyUrl={project.caseStudyUrl}
+                      liveUrl={project.liveUrl}
+                      liveUrlLabel={project.liveUrlLabel}
+                      className="mt-5"
+                    />
                   </div>
 
                   {!project.cardOnly && (
-                  <div
-                    className={`relative mx-auto w-full flex items-center justify-center ${
-                      project.type === 'desktop' ? 'h-[500px] mt-8' : 'h-[600px] flex items-center justify-center'
-                    }`}
-                  >
-                    {project.isInteractive && project.id === 'mancala-ai' ? (
-                      visibleProjectIds.has('mancala-ai') ? (
-                        <DevicePreview className={DESKTOP_DEVICE_PREVIEW_CLASS}>
-                          <DeviceFrameset device="MacBook Pro" color="silver">
-                            <div className="relative w-[1280px] h-[800px] bg-background flex items-center justify-center">
-                              <MancalaGame />
-                            </div>
-                            <div className="bottom-bar" />
-                          </DeviceFrameset>
-                        </DevicePreview>
-                      ) : (
-                        renderInteractivePlaceholder(project)
-                      )
-                    ) : project.isInteractive && project.id === 'nba-hof-predictor' ? (
-                      visibleProjectIds.has('nba-hof-predictor') ? (
-                        <div
-                          onClick={() => handleImageClick(project)}
-                          className="relative cursor-pointer transition-transform hover:scale-[1.02] flex items-center justify-center w-full h-full group"
-                        >
-                          <DevicePreview className={DESKTOP_DEVICE_PREVIEW_CLASS}>
-                            <DeviceFrameset device="MacBook Pro" color="silver">
-                              <div className="relative w-[1280px] h-[800px] bg-background">
-                                <div className="absolute inset-[8px] overflow-hidden">
-                                  <NBAHofDisplay
-                                    prediction={nbaCurrentPrediction || undefined}
-                                    isLoading={nbaIsLoading}
-                                    searchQuery={nbaInput}
-                                    noResults={nbaNoResults}
-                                  />
+                    <div className="relative mx-auto flex w-full items-center justify-center">
+                      {project.isInteractive && project.id === 'mancala-ai' ? (
+                        visibleProjectIds.has('mancala-ai') ? (
+                          <MancalaGame />
+                        ) : (
+                          renderInteractivePlaceholder(project)
+                        )
+                      ) : project.isInteractive && project.id === 'nba-hof-predictor' ? (
+                        visibleProjectIds.has('nba-hof-predictor') ? (
+                          <button
+                            type="button"
+                            aria-label={`View images for ${project.title}`}
+                            onClick={() => handleImageClick(project)}
+                            className="relative flex w-full items-center justify-center rounded-xl hover:bg-muted/50"
+                          >
+                            <DevicePreview className={DESKTOP_DEVICE_PREVIEW_CLASS}>
+                              <DeviceFrameset device="MacBook Pro" color="silver">
+                                <div className="relative w-[1280px] h-[800px] bg-background">
+                                  <div className="absolute inset-[8px] overflow-hidden">
+                                    <NBAHofDisplay
+                                      prediction={nbaCurrentPrediction || undefined}
+                                      isLoading={nbaIsLoading}
+                                      searchQuery={nbaInput}
+                                      noResults={nbaNoResults}
+                                    />
+                                  </div>
                                 </div>
-                              </div>
-                              <div className="bottom-bar" />
-                            </DeviceFrameset>
-                          </DevicePreview>
-                          <div className="pointer-events-none absolute inset-0 bg-background/10 opacity-0 group-hover:opacity-100 transition-opacity rounded-xl" />
-                        </div>
-                      ) : (
-                        renderInteractivePlaceholder(project)
-                      )
-                    ) : STATS_SCREEN_PROJECT_IDS.has(project.id) ? (
-                      visibleProjectIds.has(project.id) ? (
+                                <div className="bottom-bar" />
+                              </DeviceFrameset>
+                            </DevicePreview>
+                          </button>
+                        ) : (
+                          renderInteractivePlaceholder(project)
+                        )
+                      ) : STATS_SCREEN_PROJECT_IDS.has(project.id) ? (
                         renderStatsScreen(project)
                       ) : (
-                        renderInteractivePlaceholder(project)
-                      )
-                    ) : (
-                      <div
-                        onClick={() => handleImageClick(project)}
-                        className="relative cursor-pointer transition-transform hover:scale-[1.02] flex items-center justify-center w-full h-full group"
-                      >
-                        {project.type === 'mobile' ? (
-                          <DevicePreview className={MOBILE_DEVICE_PREVIEW_CLASS}>
-                            <DeviceFrameset device="iPhone X" color="black" landscape={false}>
-                              <Image
-                                src={project.image}
-                                alt={project.title}
-                                fill
-                                sizes={PROJECT_IMAGE_SIZES}
-                                className="object-contain"
-                              />
-                            </DeviceFrameset>
-                          </DevicePreview>
-                        ) : (
-                          <DevicePreview className={DESKTOP_DEVICE_PREVIEW_CLASS}>
-                            <DeviceFrameset device="MacBook Pro" color="silver">
-                              <div className="relative w-[1280px] h-[800px] bg-background">
-                                <div className="absolute inset-0 flex items-center justify-center">
-                                  <Image
-                                    src={project.image}
-                                    alt={project.title}
-                                    fill
-                                    sizes={PROJECT_IMAGE_SIZES}
-                                    className="object-contain"
-                                    style={{ padding: '2px' }}
-                                  />
+                        <button
+                          type="button"
+                          aria-label={`View images for ${project.title}`}
+                          onClick={() => handleImageClick(project)}
+                          className="relative flex w-full items-center justify-center rounded-xl hover:bg-muted/50"
+                        >
+                          {project.type === 'mobile' ? (
+                            <DevicePreview className={MOBILE_DEVICE_PREVIEW_CLASS}>
+                              <DeviceFrameset device="iPhone X" color="black" landscape={false}>
+                                <Image
+                                  src={project.image}
+                                  alt={project.title}
+                                  fill
+                                  sizes={PROJECT_IMAGE_SIZES}
+                                  className="object-contain"
+                                />
+                              </DeviceFrameset>
+                            </DevicePreview>
+                          ) : (
+                            <DevicePreview className={DESKTOP_DEVICE_PREVIEW_CLASS}>
+                              <DeviceFrameset device="MacBook Pro" color="silver">
+                                <div className="relative w-[1280px] h-[800px] bg-background">
+                                  <div className="absolute inset-0 flex items-center justify-center">
+                                    <Image
+                                      src={project.image}
+                                      alt={project.title}
+                                      fill
+                                      sizes={PROJECT_IMAGE_SIZES}
+                                      className="object-contain"
+                                      style={{ padding: '2px' }}
+                                    />
+                                  </div>
                                 </div>
-                              </div>
-                              <div className="bottom-bar" />
-                            </DeviceFrameset>
-                          </DevicePreview>
-                        )}
-                        <div className="pointer-events-none absolute inset-0 bg-background/10 opacity-0 group-hover:opacity-100 transition-opacity rounded-xl" />
-                      </div>
-                    )}
-                  </div>
+                                <div className="bottom-bar" />
+                              </DeviceFrameset>
+                            </DevicePreview>
+                          )}
+                        </button>
+                      )}
+                    </div>
                   )}
 
                   {project.isInteractive && project.id === 'nba-hof-predictor' && (
-                    <div className="mt-8 relative max-w-2xl mx-auto">
+                    <div className="relative w-full max-w-2xl">
                       {nbaSearchSuggestions.length > 0 && (
                         <div className="absolute bottom-full left-0 right-0 mb-2 bg-background border border-border rounded-lg shadow-lg max-h-32 overflow-y-auto z-10">
                           {nbaSearchSuggestions.map((suggestion, suggestionIndex) => (
@@ -658,12 +561,13 @@ export function WorkSection() {
                         }}
                         className="flex gap-3"
                       >
-                        <div className="flex-1 relative">
+                        <div className="relative min-w-0 flex-1">
                           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
                           <Input
                             value={nbaInput}
                             onChange={handleNbaInputChange}
-                            placeholder="Enter NBA player name (e.g., LeBron James, Michael Jordan)..."
+                            aria-label="NBA player name"
+                            placeholder="Search by player name"
                             className="pl-9 h-12 text-base"
                             disabled={nbaIsLoading || nbaDataLoading}
                           />
@@ -674,47 +578,34 @@ export function WorkSection() {
                           size="lg"
                           className="h-12 px-6"
                         >
-                          <Send className="w-4 h-4 mr-2" />
                           Predict
                         </Button>
                       </form>
 
-                      <p className="text-center text-sm text-muted-foreground mt-3">
-                        {nbaDataLoading && Object.keys(nbaPredictions).length === 0
-                          ? 'Loading player dataset…'
-                          : 'Search from 5,250+ NBA players • Click the screen above to see behind-the-scenes'}
+                      <p role="status" className="mt-3 text-sm text-muted-foreground">
+                        {nbaDataLoading && 'Loading the player dataset…'}
+                        {nbaDataError && 'The player dataset could not be loaded. Submit a name to retry.'}
+                        {nbaNoResults && 'No player found. Check the spelling or try another name.'}
+                        {nbaCurrentPrediction &&
+                          `${nbaCurrentPrediction.player}: ${(nbaCurrentPrediction.hofProbability * 100).toFixed(1)}% estimated Hall of Fame probability.`}
                       </p>
                     </div>
                   )}
 
-                  {STATS_SCREEN_PROJECT_IDS.has(project.id) && (
-                    <div className="mt-8 relative max-w-2xl mx-auto text-center">
-                      <p className="text-center text-sm text-muted-foreground">
-                        {project.id === 'sports-edge' &&
-                          'Public graded predictions board and data-quality page — click the laptop for pipelines or open the ops dashboard.'}
-                        {project.id === 'llm-advisor' &&
-                          'Live paper-trading dashboard with decision ledger and LLM veto logs — click the laptop for the deep dive.'}
-                        {project.id === 'matchpoint' &&
-                          'Click the laptop for architecture and matching details, or try the live app.'}
-                      </p>
-                    </div>
-                  )}
                 </div>
-              </div>
+              </article>
             ))}
           </div>
         </div>
       </section>
 
-      {isCarouselOpen && selectedProject && (
+      {selectedProject && (
         <ProjectCarousel
+          title={selectedProject.title}
           images={selectedProject.images || [selectedProject.image]}
           projectType={selectedProject.type}
           initialImage={selectedProject.image}
-          onClose={() => {
-            setIsCarouselOpen(false)
-            setSelectedProject(null)
-          }}
+          onClose={() => setSelectedProject(null)}
         />
       )}
     </>

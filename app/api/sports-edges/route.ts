@@ -35,8 +35,6 @@ type SupabaseGameRow = {
 }
 
 type SupabasePredictionRow = {
-  game_id: string
-  model_name: string | null
   my_spread: number | null
   my_home_win_prob: number | null
   model_version: string | null
@@ -100,7 +98,6 @@ type LoadedEdges = {
   season: number
   week: number
   label: string
-  window: WeekWindow
 }
 
 type LoadOptions = {
@@ -113,7 +110,6 @@ type LoadedNbaEdges = {
   season: number
   date: string
   label: string
-  window: WeekWindow
 }
 
 type LoadedMlbEdges = {
@@ -121,7 +117,6 @@ type LoadedMlbEdges = {
   season: number
   date: string
   label: string
-  window: WeekWindow
 }
 
 type LoadedWorldCup = {
@@ -139,40 +134,6 @@ const parseIsoDate = (value?: string | null) => {
   if (!value) return null
   const parsed = new Date(value)
   return Number.isNaN(parsed.getTime()) ? null : parsed
-}
-
-const chunkArray = <T,>(items: T[], size: number): T[][] => {
-  const chunks: T[][] = []
-  for (let index = 0; index < items.length; index += size) {
-    chunks.push(items.slice(index, index + size))
-  }
-  return chunks
-}
-
-const loadPredictedGameIds = async (gameIds: string[]) => {
-  if (!supabase || !gameIds.length) return new Set<string>()
-
-  const predictedGameIds = new Set<string>()
-  for (const chunk of chunkArray(gameIds, 200)) {
-    const { data: predictions, error } = await supabase
-      .from('model_predictions')
-      .select('game_id')
-      .in('game_id', chunk)
-      .limit(1000)
-
-    if (error) {
-      console.warn('Supabase error when gathering predicted game ids.', error)
-      continue
-    }
-
-    predictions?.forEach((prediction) => {
-      if (prediction.game_id) {
-        predictedGameIds.add(prediction.game_id)
-      }
-    })
-  }
-
-  return predictedGameIds
 }
 
 const getWeekWindow = (): WeekWindow => {
@@ -249,22 +210,6 @@ const determineWeek = (rows: SupabaseGameRow[]) => {
       : sportsEdgeMockData.nfl.week
 }
 
-const formatWeekLabel = (week: number, window: WeekWindow) => {
-  if (process.env.SPORTS_EDGE_WEEK_LABEL) {
-    return process.env.SPORTS_EDGE_WEEK_LABEL
-  }
-
-  if (Number.isFinite(week)) {
-    return `Week ${week}`
-  }
-
-  const format = new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric'
-  })
-  return `Week of ${format.format(window.start)}`
-}
-
 const formatDateLabel = (value: string) => {
   const dateObj = new Date(value)
   return dateObj.toLocaleDateString('en-US', {
@@ -297,22 +242,6 @@ const resolveGameDateLabel = (
 
   const date = new Date().toISOString().split('T')[0]
   return { date, label: 'Today' }
-}
-
-const windowFromGames = (games: SupabaseGameRow[], fallback: WeekWindow) => {
-  const timestamps = games
-    .map((game) => parseIsoDate(game.game_time_utc))
-    .filter((date): date is Date => Boolean(date))
-
-  if (!timestamps.length) {
-    return fallback
-  }
-
-  const sorted = timestamps.sort((a, b) => a.getTime() - b.getTime())
-  return {
-    start: sorted[0],
-    end: sorted[sorted.length - 1]
-  }
 }
 
 const mapGameToNflEdge = (
@@ -353,21 +282,29 @@ const mapGameToNflEdge = (
   }
 }
 
+// A left embed keeps unpredicted games in the date/season label inputs. Fetch
+// the newest matching row per game in SQL so revisions cannot consume a global row cap.
+const gamesWithLatestPrediction = (league: 'NFL' | 'NBA' | 'MLB') => {
+  let query = supabase!.from('games')
+    .select('id, league, season, week, game_time_utc, home_team, away_team, book_spread, home_score, away_score, home_probable_pitcher, away_probable_pitcher, model_predictions(my_spread, my_home_win_prob, model_version, asof_ts)')
+    .eq('league', league)
+    .order('asof_ts', { referencedTable: 'model_predictions', ascending: false })
+    .order('id', { referencedTable: 'model_predictions' })
+    .limit(1, { referencedTable: 'model_predictions' })
+  const model = process.env.SPORTS_EDGE_MODEL_NAME?.trim()
+  if (model) query = query.eq('model_predictions.model_name', model)
+  return query
+}
+
 const loadNflEdges = async (
   options: LoadOptions = {}
 ): Promise<LoadedEdges | null> => {
   if (!supabase) return null
 
-  const preferredModelName = process.env.SPORTS_EDGE_MODEL_NAME?.trim()
   const weekFilter = Number.isFinite(options.week) ? (options.week as number) : undefined
   const defaultWindow = getWeekWindow()
 
-  let gamesQuery = supabase
-    .from('games')
-    .select(
-      'id, league, season, week, game_time_utc, home_team, away_team, book_spread, home_score, away_score, home_probable_pitcher, away_probable_pitcher'
-    )
-    .eq('league', 'NFL')
+  let gamesQuery = gamesWithLatestPrediction('NFL')
 
   if (typeof weekFilter === 'number') {
     gamesQuery = gamesQuery.eq('week', weekFilter)
@@ -394,69 +331,9 @@ const loadNflEdges = async (
     return null
   }
 
-  const gameIds = games.map((game) => game.id)
-  if (!gameIds.length) {
-    return null
-  }
-
-  let predictionsQuery = supabase
-    .from('model_predictions')
-    .select('game_id, model_name, my_spread, my_home_win_prob, model_version, asof_ts')
-    .in('game_id', gameIds)
-
-  if (preferredModelName) {
-    predictionsQuery = predictionsQuery.eq(
-      'model_name',
-      preferredModelName
-    )
-  }
-
-  predictionsQuery = predictionsQuery.order('asof_ts', {
-    ascending: false
-  })
-
-  const { data: predictions, error: predictionError } = await predictionsQuery
-
-  if (predictionError) {
-    console.warn(
-      'Supabase error when loading model_predictions.',
-      predictionError
-    )
-    return null
-  }
-
-  if (!predictions?.length) {
-    return null
-  }
-
-  // Track the latest prediction per (game_id, model_name) plus the freshest overall per game.
-  const latestPredictionsByModel = new Map<string, SupabasePredictionRow>()
-  const latestPredictionsByGame = new Map<string, SupabasePredictionRow>()
-  for (const prediction of predictions) {
-    const key = `${prediction.game_id}:${prediction.model_name ?? 'unknown'}`
-    if (!latestPredictionsByModel.has(key)) {
-      latestPredictionsByModel.set(key, prediction)
-    }
-
-    if (!latestPredictionsByGame.has(prediction.game_id)) {
-      latestPredictionsByGame.set(prediction.game_id, prediction)
-    }
-  }
-
-  const pickPrediction = (gameId: string) => {
-    if (preferredModelName) {
-      const preferred = latestPredictionsByModel.get(
-        `${gameId}:${preferredModelName}`
-      )
-      if (preferred) return preferred
-    }
-
-    return latestPredictionsByGame.get(gameId) ?? null
-  }
-
   const mappedGames = games
     .map((game) => {
-      const prediction = pickPrediction(game.id)
+      const prediction = game.model_predictions[0]
       return prediction ? mapGameToNflEdge(game, prediction) : null
     })
     .filter((value): value is NflGameEdge => Boolean(value))
@@ -467,68 +344,34 @@ const loadNflEdges = async (
 
   const season = determineSeason(games)
   const week = typeof weekFilter === 'number' ? weekFilter : determineWeek(games)
-  const window =
-    typeof weekFilter === 'number'
-      ? windowFromGames(games, defaultWindow)
-      : defaultWindow
-  const label = formatWeekLabel(week, window)
+  const label = process.env.SPORTS_EDGE_WEEK_LABEL || `Week ${week}`
 
   return {
     games: mappedGames,
     season: season ?? 2025,
     week,
-    label,
-    window
+    label
   }
 }
 
-const loadAvailableWeeks = async (season?: number) => {
+// Page by the value used in the picker. Games tied on the cursor contribute
+// the same option, so skipping the remaining ties cannot lose an option.
+const loadAvailableWeeks = async () => {
+  const weeks = new Set<number>()
   if (!supabase) return []
-
-  // Query weeks from games that have predictions, not just games in the default window
-  // This ensures we get all available weeks even if current window is empty
-  let query = supabase
-    .from('games')
-    .select('week, id')
-    .eq('league', 'NFL')
-    .not('week', 'is', null)
-
-  if (typeof season === 'number' && Number.isFinite(season)) {
-    query = query.eq('season', season)
+  let lastWeek: number | undefined
+  for (;;) {
+    let query = supabase.from('games').select('week, model_predictions!inner()')
+      .eq('league', 'NFL').not('week', 'is', null)
+      .order('week', { ascending: true }).limit(1000)
+    if (lastWeek !== undefined) query = query.gt('week', lastWeek)
+    const { data, error } = await query
+    if (error) console.warn('Supabase error when gathering available NFL weeks.', error)
+    if (!data?.length) break
+    for (const row of data) weeks.add(row.week)
+    lastWeek = data[data.length - 1].week
   }
-
-  const { data: games, error: gamesError } = await query.order('week', {
-    ascending: true
-  })
-
-  if (gamesError) {
-    console.warn('Supabase error when gathering available NFL weeks.', gamesError)
-    return []
-  }
-
-  if (!games?.length) {
-    return []
-  }
-
-  const gamesWithPredictions = await loadPredictedGameIds(
-    games.map((game) => game.id)
-  )
-
-  if (!gamesWithPredictions.size) {
-    return []
-  }
-
-  // Get unique weeks from games that have predictions
-  const uniqueWeeks = Array.from(
-    new Set(
-      games
-        .filter((g) => gamesWithPredictions.has(g.id))
-        .map((row) => row.week)
-        .filter((week): week is number => Number.isFinite(week))
-    )
-  )
-
-  return uniqueWeeks
+  return Array.from(weeks)
 }
 
 const mapGameToNbaEdge = (
@@ -598,12 +441,7 @@ const buildDateGamesQuery = (
   dateFilter: string | undefined,
   defaultWindow: WeekWindow
 ) => {
-  let gamesQuery = supabase!
-    .from('games')
-    .select(
-      'id, league, season, week, game_time_utc, home_team, away_team, book_spread, home_score, away_score, home_probable_pitcher, away_probable_pitcher'
-    )
-    .eq('league', league)
+  let gamesQuery = gamesWithLatestPrediction(league)
 
   if (dateFilter) {
     const filterDate = new Date(dateFilter)
@@ -633,7 +471,6 @@ const loadNbaEdges = async (
 ): Promise<LoadedNbaEdges | null> => {
   if (!supabase) return null
 
-  const preferredModelName = process.env.SPORTS_EDGE_MODEL_NAME?.trim()
   const dateFilter = options.date
   const defaultWindow = getDateWindow()
 
@@ -655,69 +492,9 @@ const loadNbaEdges = async (
     return null
   }
 
-  const gameIds = games.map((game) => game.id)
-  if (!gameIds.length) {
-    return null
-  }
-
-  let predictionsQuery = supabase
-    .from('model_predictions')
-    .select('game_id, model_name, my_spread, my_home_win_prob, model_version, asof_ts')
-    .in('game_id', gameIds)
-
-  if (preferredModelName) {
-    predictionsQuery = predictionsQuery.eq(
-      'model_name',
-      preferredModelName
-    )
-  }
-
-  predictionsQuery = predictionsQuery.order('asof_ts', {
-    ascending: false
-  })
-
-  const { data: predictions, error: predictionError } = await predictionsQuery
-
-  if (predictionError) {
-    console.warn(
-      'Supabase error when loading NBA model_predictions.',
-      predictionError
-    )
-    return null
-  }
-
-  if (!predictions?.length) {
-    return null
-  }
-
-  // Track the latest prediction per (game_id, model_name) plus the freshest overall per game.
-  const latestPredictionsByModel = new Map<string, SupabasePredictionRow>()
-  const latestPredictionsByGame = new Map<string, SupabasePredictionRow>()
-  for (const prediction of predictions) {
-    const key = `${prediction.game_id}:${prediction.model_name ?? 'unknown'}`
-    if (!latestPredictionsByModel.has(key)) {
-      latestPredictionsByModel.set(key, prediction)
-    }
-
-    if (!latestPredictionsByGame.has(prediction.game_id)) {
-      latestPredictionsByGame.set(prediction.game_id, prediction)
-    }
-  }
-
-  const pickPrediction = (gameId: string) => {
-    if (preferredModelName) {
-      const preferred = latestPredictionsByModel.get(
-        `${gameId}:${preferredModelName}`
-      )
-      if (preferred) return preferred
-    }
-
-    return latestPredictionsByGame.get(gameId) ?? null
-  }
-
   const mappedGames = games
     .map((game) => {
-      const prediction = pickPrediction(game.id)
+      const prediction = game.model_predictions[0]
       return prediction ? mapGameToNbaEdge(game, prediction) : null
     })
     .filter((value): value is NbaGameEdge => Boolean(value))
@@ -730,16 +507,12 @@ const loadNbaEdges = async (
   
   const { date, label } = resolveGameDateLabel(games, dateFilter)
 
-  const window = dateFilter
-    ? windowFromGames(games, defaultWindow)
-    : defaultWindow
 
   return {
     games: mappedGames,
     season: season ?? 2024,
     date,
-    label,
-    window
+    label
   }
 }
 
@@ -748,7 +521,6 @@ const loadMlbEdges = async (
 ): Promise<LoadedMlbEdges | null> => {
   if (!supabase) return null
 
-  const preferredModelName = process.env.SPORTS_EDGE_MODEL_NAME?.trim()
   const dateFilter = options.date
   const defaultWindow = getDateWindow()
 
@@ -770,68 +542,9 @@ const loadMlbEdges = async (
     return null
   }
 
-  const gameIds = games.map((game) => game.id)
-  if (!gameIds.length) {
-    return null
-  }
-
-  let predictionsQuery = supabase
-    .from('model_predictions')
-    .select('game_id, model_name, my_spread, my_home_win_prob, model_version, asof_ts')
-    .in('game_id', gameIds)
-
-  if (preferredModelName) {
-    predictionsQuery = predictionsQuery.eq(
-      'model_name',
-      preferredModelName
-    )
-  }
-
-  predictionsQuery = predictionsQuery.order('asof_ts', {
-    ascending: false
-  })
-
-  const { data: predictions, error: predictionError } = await predictionsQuery
-
-  if (predictionError) {
-    console.warn(
-      'Supabase error when loading MLB model_predictions.',
-      predictionError
-    )
-    return null
-  }
-
-  if (!predictions?.length) {
-    return null
-  }
-
-  const latestPredictionsByModel = new Map<string, SupabasePredictionRow>()
-  const latestPredictionsByGame = new Map<string, SupabasePredictionRow>()
-  for (const prediction of predictions) {
-    const key = `${prediction.game_id}:${prediction.model_name ?? 'unknown'}`
-    if (!latestPredictionsByModel.has(key)) {
-      latestPredictionsByModel.set(key, prediction)
-    }
-
-    if (!latestPredictionsByGame.has(prediction.game_id)) {
-      latestPredictionsByGame.set(prediction.game_id, prediction)
-    }
-  }
-
-  const pickPrediction = (gameId: string) => {
-    if (preferredModelName) {
-      const preferred = latestPredictionsByModel.get(
-        `${gameId}:${preferredModelName}`
-      )
-      if (preferred) return preferred
-    }
-
-    return latestPredictionsByGame.get(gameId) ?? null
-  }
-
   const mappedGames = games
     .map((game) => {
-      const prediction = pickPrediction(game.id)
+      const prediction = game.model_predictions[0]
       return prediction ? mapGameToMlbEdge(game, prediction) : null
     })
     .filter((value): value is MlbGameEdge => Boolean(value))
@@ -842,68 +555,33 @@ const loadMlbEdges = async (
 
   const season = determineSeason(games)
   const { date, label } = resolveGameDateLabel(games, dateFilter)
-  const window = dateFilter
-    ? windowFromGames(games, defaultWindow)
-    : defaultWindow
 
   return {
     games: mappedGames,
     season: season ?? 2026,
     date,
-    label,
-    window
+    label
   }
 }
 
-const loadAvailableDates = async (league: 'NBA' | 'MLB', season?: number) => {
+const loadAvailableDates = async (league: 'NBA' | 'MLB') => {
+  const dates = new Set<string>()
   if (!supabase) return []
-
-  // Query dates from games that have predictions
-  let query = supabase
-    .from('games')
-    .select('game_time_utc, id')
-    .eq('league', league)
-
-  if (typeof season === 'number' && Number.isFinite(season)) {
-    query = query.eq('season', season)
+  let before: string | undefined
+  for (;;) {
+    let query = supabase.from('games').select('game_time_utc, model_predictions!inner()')
+      .eq('league', league).order('game_time_utc', { ascending: false }).limit(1000)
+    if (before) query = query.lt('game_time_utc', before)
+    const { data, error } = await query
+    if (error) console.warn(`Supabase error when gathering available ${league} dates.`, error)
+    if (!data?.length) break
+    for (const row of data) {
+      const date = parseIsoDate(row.game_time_utc)
+      if (date) dates.add(date.toISOString().slice(0, 10))
+    }
+    before = data[data.length - 1].game_time_utc
   }
-
-  const { data: games, error: gamesError } = await query.order('game_time_utc', {
-    ascending: false
-  })
-
-  if (gamesError) {
-    console.warn(`Supabase error when gathering available ${league} dates.`, gamesError)
-    return []
-  }
-
-  if (!games?.length) {
-    return []
-  }
-
-  const gamesWithPredictions = await loadPredictedGameIds(
-    games.map((game) => game.id)
-  )
-
-  if (!gamesWithPredictions.size) {
-    return []
-  }
-
-  // Get unique dates (YYYY-MM-DD) from games that have predictions
-  const dateSet = new Set<string>()
-  
-  games
-    .filter((g) => gamesWithPredictions.has(g.id))
-    .forEach((game) => {
-      const date = parseIsoDate(game.game_time_utc)
-      if (date) {
-        const dateStr = date.toISOString().split('T')[0]
-        dateSet.add(dateStr)
-      }
-    })
-
-  // Sort dates descending (most recent first)
-  return Array.from(dateSet).sort((a, b) => b.localeCompare(a))
+  return Array.from(dates)
 }
 
 const mapWorldCupMatch = (row: SupabaseWorldCupMatchRow): WorldCupMatchEdge | null => {

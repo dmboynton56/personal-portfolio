@@ -5,7 +5,7 @@ const nextConfig = {
   },
   experimental: {
     outputFileTracingIncludes: {
-      '/api/chat': ['./docs/**/*', './public/data/rag_embeddings.json'],
+      '/api/chat': ['./docs/**/*', './public/data/rag_embeddings.json', './public/data/rag_manifest.json'],
     },
     webpackBuildWorker: true,
     parallelServerBuildTraces: true,
