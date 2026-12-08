@@ -348,7 +348,7 @@ RESPONSE RULES (portfolio visitor — explanations and docs only):
   const dataRules = `
 RESPONSE RULES (data-backed: metrics and/or warehouse in evidence):
 1. Use only TOOL EVIDENCE for numbers and factual claims.
-2. Lead with the takeaway in plain language (what the numbers mean for the user). Do NOT use section labels like "Short answer:", "Evidence:", or "Caveat:".
+2. Treat documentation and conversation history as background. Use the current metric or warehouse result for live values. Lead with the takeaway in plain language (what the numbers mean for the user). Do NOT use section labels like "Short answer:", "Evidence:", or "Caveat:".
 3. You may add one short sentence that figures come from saved telemetry or a warehouse query, with approximate timing from the evidence if present. Do not dump JSON, raw rows, or file paths — citations appear in the UI.
 4. If the metric or query came back empty, say that plainly in one sentence without dramatizing. A failed query is unavailable data, not an empty result: explicitly say the query could not be completed and never claim it returned no rows.
 5. Never show SQL unless the user explicitly asks for it.
@@ -470,6 +470,7 @@ export async function POST(request: NextRequest) {
     ) {
       docsResult = await searchDocs({
         query: message,
+        history: body.history,
         project: config.docFilters.project,
         league: config.docFilters.league,
         topK: docsTopK
@@ -486,6 +487,7 @@ export async function POST(request: NextRequest) {
     ) {
       docsResult = await searchDocs({
         query: message,
+        history: body.history,
         project: config.docFilters.project,
         league: config.docFilters.league,
         topK: docsTopK
@@ -519,7 +521,7 @@ export async function POST(request: NextRequest) {
       citations: dedupeCitations(citations).slice(0, 8)
     }
 
-    return NextResponse.json(response)
+    return NextResponse.json(response, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     console.error('Chat request failed', { name: error instanceof Error ? error.name : 'UnknownError' })
     return NextResponse.json({ error: 'Chat is temporarily unavailable. Please try again.' }, { status: 500 })

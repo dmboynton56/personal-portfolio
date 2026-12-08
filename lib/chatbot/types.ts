@@ -24,6 +24,7 @@ export type Citation = {
   type: 'doc' | 'bigquery' | 'supabase' | 'web' | 'model'
   title: string
   source: string
+  url?: string
   snippet?: string
   query?: string
   generatedAt?: string
@@ -47,6 +48,7 @@ export type ChatApiResponse = {
 export type ChatIntent = 'docs' | 'metrics' | 'warehouse' | 'hybrid'
 
 export type SearchDocsInput = {
+  history?: ChatMessage[]
   query: string
   project?: Exclude<ChatScope, 'default'>
   league?: 'NFL' | 'NBA' | 'PGA' | 'CBB'

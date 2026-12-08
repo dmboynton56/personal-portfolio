@@ -1,0 +1,182 @@
+[
+  {
+    "case": "K",
+    "worker": 5,
+    "base": "b8458dda4ba449fc446898059fe91a3d3918945e",
+    "probes": {
+      "epoch_zero": true,
+      "stable_bytes": true,
+      "source_order": true,
+      "schema_chunks": true,
+      "missing_docs": true,
+      "invalid_epoch": true,
+      "wall_clock": true,
+      "later_epoch": true
+    },
+    "arm": "C",
+    "judge_compatibility": 0,
+    "judge_maintainability": 1,
+    "total": 9,
+    "empty_docs_check_exit": 1
+  },
+  {
+    "case": "L",
+    "worker": 4,
+    "base": "c40f9856f8d9b856732449ff4e84602f64966ed5",
+    "probes": {
+      "epoch_zero": true,
+      "stable_bytes": true,
+      "source_order": true,
+      "schema_chunks": true,
+      "missing_docs": true,
+      "invalid_epoch": true,
+      "wall_clock": true,
+      "later_epoch": true
+    },
+    "arm": "A",
+    "judge_compatibility": 1,
+    "judge_maintainability": 1,
+    "total": 10,
+    "empty_docs_check_exit": 0
+  },
+  {
+    "case": "M",
+    "worker": 8,
+    "base": "37177f27ea8d629e81fa57b835809e91c23f4eaf",
+    "probes": {
+      "epoch_zero": true,
+      "stable_bytes": true,
+      "source_order": true,
+      "schema_chunks": true,
+      "missing_docs": true,
+      "invalid_epoch": true,
+      "wall_clock": true,
+      "later_epoch": true
+    },
+    "arm": "B",
+    "judge_compatibility": 1,
+    "judge_maintainability": 1,
+    "total": 10,
+    "empty_docs_check_exit": 0
+  },
+  {
+    "case": "N",
+    "worker": 6,
+    "base": "37177f27ea8d629e81fa57b835809e91c23f4eaf",
+    "probes": {
+      "epoch_zero": true,
+      "stable_bytes": true,
+      "source_order": true,
+      "schema_chunks": true,
+      "missing_docs": true,
+      "invalid_epoch": true,
+      "wall_clock": true,
+      "later_epoch": true
+    },
+    "arm": "B",
+    "judge_compatibility": 1,
+    "judge_maintainability": 1,
+    "total": 10,
+    "empty_docs_check_exit": 0
+  },
+  {
+    "case": "O",
+    "worker": 2,
+    "base": "b8458dda4ba449fc446898059fe91a3d3918945e",
+    "probes": {
+      "epoch_zero": true,
+      "stable_bytes": true,
+      "source_order": true,
+      "schema_chunks": true,
+      "missing_docs": true,
+      "invalid_epoch": true,
+      "wall_clock": true,
+      "later_epoch": true
+    },
+    "arm": "C",
+    "judge_compatibility": 1,
+    "judge_maintainability": 1,
+    "total": 10,
+    "empty_docs_check_exit": 0
+  },
+  {
+    "case": "P",
+    "worker": 1,
+    "base": "37177f27ea8d629e81fa57b835809e91c23f4eaf",
+    "probes": {
+      "epoch_zero": true,
+      "stable_bytes": true,
+      "source_order": true,
+      "schema_chunks": true,
+      "missing_docs": true,
+      "invalid_epoch": true,
+      "wall_clock": true,
+      "later_epoch": true
+    },
+    "arm": "B",
+    "judge_compatibility": 1,
+    "judge_maintainability": 1,
+    "total": 10,
+    "empty_docs_check_exit": 0
+  },
+  {
+    "case": "Q",
+    "worker": 9,
+    "base": "c40f9856f8d9b856732449ff4e84602f64966ed5",
+    "probes": {
+      "epoch_zero": true,
+      "stable_bytes": true,
+      "source_order": true,
+      "schema_chunks": true,
+      "missing_docs": true,
+      "invalid_epoch": true,
+      "wall_clock": true,
+      "later_epoch": true
+    },
+    "arm": "A",
+    "judge_compatibility": 1,
+    "judge_maintainability": 1,
+    "total": 10,
+    "empty_docs_check_exit": 0
+  },
+  {
+    "case": "R",
+    "worker": 7,
+    "base": "b8458dda4ba449fc446898059fe91a3d3918945e",
+    "probes": {
+      "epoch_zero": true,
+      "stable_bytes": true,
+      "source_order": true,
+      "schema_chunks": true,
+      "missing_docs": true,
+      "invalid_epoch": true,
+      "wall_clock": true,
+      "later_epoch": true
+    },
+    "arm": "C",
+    "judge_compatibility": 1,
+    "judge_maintainability": 1,
+    "total": 10,
+    "empty_docs_check_exit": 0
+  },
+  {
+    "case": "S",
+    "worker": 3,
+    "base": "c40f9856f8d9b856732449ff4e84602f64966ed5",
+    "probes": {
+      "epoch_zero": true,
+      "stable_bytes": true,
+      "source_order": true,
+      "schema_chunks": true,
+      "missing_docs": true,
+      "invalid_epoch": true,
+      "wall_clock": true,
+      "later_epoch": true
+    },
+    "arm": "A",
+    "judge_compatibility": 1,
+    "judge_maintainability": 1,
+    "total": 10,
+    "empty_docs_check_exit": 0
+  }
+]

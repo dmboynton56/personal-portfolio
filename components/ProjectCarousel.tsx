@@ -1,11 +1,11 @@
 'use client';
 
-import { useRef, useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useRef, useEffect } from 'react';
 import { Swiper, SwiperSlide } from 'swiper/react';
-import { Navigation, Pagination } from 'swiper/modules';
+import { A11y, Navigation, Pagination } from 'swiper/modules';
 import { X } from 'lucide-react';
 import Image from 'next/image';
+import { Button } from '@/components/ui/button';
 import { DeviceFrameset } from 'react-device-frameset';
 import '@/styles/device-frames.css';
 import 'swiper/css';
@@ -13,10 +13,11 @@ import 'swiper/css/navigation';
 import 'swiper/css/pagination';
 
 interface ProjectCarouselProps {
+  title?: string;
   images: string[];
   onClose: () => void;
   projectType?: 'desktop' | 'mobile';
-  initialImage?: string; // Add prop to specify which image to start on
+  initialImage?: string;
 }
 
 const DESKTOP_DEVICE_PREVIEW_CLASS =
@@ -38,47 +39,50 @@ function DevicePreview({
   );
 }
 
-export function ProjectCarousel({ images, onClose, projectType, initialImage }: ProjectCarouselProps) {
-  const swiperRef = useRef(null);
-  const [mounted, setMounted] = useState(false);
+export function ProjectCarousel({ title = 'Project gallery', images, onClose, projectType, initialImage }: ProjectCarouselProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const initialSlide = Math.max(0, images.findIndex(src => src === initialImage));
 
   useEffect(() => {
-    setMounted(true);
-    return () => setMounted(false);
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) dialog.showModal();
   }, []);
 
-  // Calculate which slide to start on based on initialImage
-  const getInitialSlide = () => {
-    if (!initialImage) return 0;
-    const index = images.findIndex(img => img === initialImage);
-    return index >= 0 ? index : 0;
-  };
-
-  if (!mounted) return null;
-
-  return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-center justify-center">
-      <div className="absolute inset-0 bg-background/90 backdrop-blur-xl" onClick={onClose} />
-      <div className="relative w-full max-w-6xl h-[85vh] flex flex-col bg-background-emphasis rounded-2xl p-8 shadow-2xl pointer-events-auto">
-        <button
-          onClick={onClose}
-          className="absolute top-4 right-4 z-50 text-foreground hover:text-foreground/80 transition-colors"
-        >
-          <X className="h-6 w-6" />
-          <span className="sr-only">Close</span>
-        </button>
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="project-gallery-title"
+      onClose={onClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) dialogRef.current?.close();
+      }}
+      className="m-auto h-[min(50rem,calc(100dvh-2rem))] w-[calc(100%-2rem)] max-w-6xl overflow-hidden rounded-2xl bg-background-emphasis p-0 text-foreground shadow-xl backdrop:bg-black/60"
+    >
+      <div className="flex h-full flex-col">
+        <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border py-1 pl-4 pr-2">
+          <h2 id="project-gallery-title" className="text-lg font-semibold">{title}</h2>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="h-11 w-11 shrink-0"
+            aria-label="Close gallery"
+            onClick={() => dialogRef.current?.close()}
+          >
+            <X />
+          </Button>
+        </header>
 
         <Swiper
-          ref={swiperRef}
-          modules={[Navigation, Pagination]}
+          modules={[A11y, Navigation, Pagination]}
           navigation
           pagination={{ clickable: true }}
-          centeredSlides={true}
+          centeredSlides
           slidesPerView={1}
-          initialSlide={getInitialSlide()}
-          loop={images.length > 1} // Only enable loop if we have multiple images
-          spaceBetween={30}
-          className="w-full h-full"
+          initialSlide={initialSlide}
+          loop={images.length > 1}
+          spaceBetween={20}
+          className="w-full min-h-0 flex-1"
         >
           {images.map((src, idx) => (
             <SwiperSlide key={idx} className="flex items-center justify-center py-8">
@@ -88,11 +92,11 @@ export function ProjectCarousel({ images, onClose, projectType, initialImage }: 
                     <DeviceFrameset device="iPhone X" color="black" landscape={false}>
                       <Image
                         src={src}
-                        alt={`Project image ${idx + 1}`}
+                        alt={`${title} screenshot ${idx + 1}`}
                         fill
                         sizes="(max-width: 768px) min(100vw, 896px), min(896px, 85vw)"
                         className="object-contain"
-                        priority={idx === getInitialSlide()}
+                        priority={idx === initialSlide}
                       />
                     </DeviceFrameset>
                   </DevicePreview>
@@ -103,12 +107,12 @@ export function ProjectCarousel({ images, onClose, projectType, initialImage }: 
                         <div className="absolute inset-0 flex items-center justify-center">
                           <Image
                             src={src}
-                            alt={`Project image ${idx + 1}`}
+                            alt={`${title} screenshot ${idx + 1}`}
                             fill
                             sizes="(max-width: 768px) min(100vw, 896px), min(896px, 85vw)"
                             className="object-contain"
                             style={{ padding: '2px' }}
-                            priority={idx === getInitialSlide()}
+                            priority={idx === initialSlide}
                           />
                         </div>
                       </div>
@@ -121,7 +125,6 @@ export function ProjectCarousel({ images, onClose, projectType, initialImage }: 
           ))}
         </Swiper>
       </div>
-    </div>,
-    document.body
+    </dialog>
   );
 }

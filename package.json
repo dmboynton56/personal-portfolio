@@ -14,7 +14,11 @@
     "build:rag-embeddings": "node scripts/build-rag-embeddings.mjs",
     "build:changelog": "node scripts/build-changelog.mjs",
     "refresh-project-metrics": "node scripts/refresh-project-metrics.mjs",
-    "sync:sports-edge-docs": "node scripts/sync-sports-edge-docs.mjs"
+    "sync:sports-edge-docs": "node scripts/sync-sports-edge-docs.mjs",
+    "eval:retrieval": "node scripts/eval-retrieval.cjs",
+    "sync:rag-index": "node scripts/sync-rag-index.mjs",
+    "postbuild": "npm run build:rag-manifest",
+    "test:rag": "node --test scripts/test-rag.mjs"
   },
   "dependencies": {
     "@google-cloud/bigquery": "^8.1.1",
@@ -42,12 +46,16 @@
     "tailwind-merge": "^2.5.5"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.1",
+    "@electric-sql/pglite-pgvector": "0.1.1",
     "@tailwindcss/typography": "^0.5.19",
     "@types/node": "^22.18.0",
     "@types/react": "^18",
     "@types/react-dom": "^18",
     "eslint": "^8.57.1",
     "eslint-config-next": "^14.2.35",
+    "node-html-parser": "7.0.1",
+    "pdfjs-dist": "4.10.38",
     "postcss": "^8",
     "sharp": "^0.33.5",
     "tailwindcss": "^3.4.17",

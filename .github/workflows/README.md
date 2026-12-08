@@ -1,70 +1,20 @@
-# RAG Embedding Rebuild Workflow
+# Portfolio search indexing
 
-`.github/workflows/rebuild-rag-embeddings.yml` keeps `public/data/rag_embeddings.json` and `public/data/rag_manifest.json` in sync with the docs corpus.
+The production build command is `npm run build`. Its postbuild step reads the prerendered homepage and static case studies, then atomically writes the manifest used by that deployment. The chat function traces that file. A preview or rollback serves its own manifest even when the database contains a different digest.
 
-## When it runs
+GitHub Actions rebuilds from current main after content or code pushes, a successful production deployment status, the reusable workflow call from Sports Edge sync, a daily reconciliation run, or manual dispatch. The upstream workflow calls indexing explicitly because its bot push does not trigger another push workflow. A failed run can be retried from Actions. A non-fast-forward artifact push fails before database publication. The next run checks out current main.
 
-- **On push to main** when any of the following change: `docs/**`, `scripts/build-rag-*.mjs`, or the workflow file itself
-- **Weekly** (Sunday 06:00 UTC) as a safety net
-- **Manually** from the Actions tab → "rebuild-rag-embeddings" → "Run workflow"
+## Publication sources
 
-## What it does
+- Homepage profile, contact, selected work and project cards. Card wrappers use `id` and `data-rag-card` with a `data-rag-description` child. The playable Mancala depth is read from its implementation.
+- Statically published `/projects/<slug>/` pages, their section text, links, and tables. The client-rendered changelog uses the same published JSON and display limit as the case study. Dynamic telemetry panels stay with the live tools.
+- Markdown and text in the curated docs directories and named warehouse references. Sports Edge sync contributes upstream run provenance and its dashboard link. Live event, sample and odds values belong to the serving APIs.
+- Text, Markdown and text-bearing PDF uploads under `public/docs/`. A scanned image needs a text layer for content search. Other assets and repository implementation files are outside the corpus.
 
-1. Checks out the repo and installs dependencies (`npm ci`)
-2. Runs `npm run build:rag-manifest` to regenerate `public/data/rag_manifest.json`
-3. Runs `npm run build:rag-embeddings` to call Vertex AI and regenerate `public/data/rag_embeddings.json`
-4. If either output file changed, commits both with `[skip ci]` and pushes back to main
+## Runtime and credentials
 
-## Required secrets
+Actions uses the existing Vertex service account (`GCP_SERVICE_ACCOUNT_JSON_BASE64` or `GCP_SERVICE_ACCOUNT_JSON`) and `VERTEX_AI_PROJECT` or `GCP_PROJECT_ID`. Set `VERTEX_AI_EMBEDDING_MODEL` and optional `RAG_EMBEDDING_REVISION` consistently in Actions and the deployment. Bump the revision on a new main commit to invalidate vectors if a model identifier is reused. CI needs contents write access to persist real vectors. The runtime can immediately search new text while vectors are pending.
 
-Configure these in **Settings → Secrets and variables → Actions**:
+For database rollout, apply both portfolio document migrations, configure the service-role secrets for the same Supabase project, then enable the Actions variable `RAG_SEARCH_BACKEND=postgres`. Dispatch the workflow, verify publication and matching retrieval, then enable the server variable. The publisher orders snapshots by first-parent commit count on main, which assumes ordinary fast-forward branch history. Recover a reverted release with a new revert commit. A deployment from unpublished sources still has its bundled index.
 
-| Secret | Required | Notes |
-| --- | --- | --- |
-| `GCP_SERVICE_ACCOUNT_JSON` | yes (recommended) | Raw service account JSON string. Easier to paste correctly than base64. The service account needs `aiplatform.endpoints.predict` on the project. |
-| `GCP_SERVICE_ACCOUNT_JSON_BASE64` | optional | Base64-encoded service account JSON. Used as a fallback if the raw JSON secret is not set. |
-| `GCP_PROJECT_ID` | yes | Your Google Cloud project ID. |
-| `VERTEX_AI_PROJECT` | recommended | Usually the same as `GCP_PROJECT_ID`. |
-| `VERTEX_AI_LOCATION` | optional | Defaults to `us-central1`. |
-| `VERTEX_AI_EMBEDDING_MODEL` | optional | Defaults to `text-embedding-004`. |
-| `GCP_SERVICE_ACCOUNT_JSON` | optional | Raw JSON string fallback if base64 is unavailable. |
-
-If neither auth secret is set, the embedding step fails with a clear error pointing at the script.
-
-## How to provide a service account key
-
-Two options, in order of preference:
-
-**Option 1: Paste the raw JSON (recommended).** Open the service account `.json` file in a text editor, select all, copy, and paste into the `GCP_SERVICE_ACCOUNT_JSON` secret. The file should start with `{"type": "service_account",` and end with `}`. No encoding required, fewer ways to get it wrong.
-
-**Option 2: Base64-encode the JSON (fallback).** If the raw form is unavailable:
-
-```bash
-base64 -i path/to/service-account.json | tr -d '\n' | pbcopy
-```
-
-Verify the decode is intact before pasting:
-
-```bash
-pbpaste | base64 -d | head -c 20
-```
-
-You should see `{"type": "service_account",` or similar. If you see binary garbage or the output is truncated, the original file wasn't a JSON credentials file. Then paste into the `GCP_SERVICE_ACCOUNT_JSON_BASE64` repo secret.
-
-## Concurrency
-
-The workflow uses a concurrency group so only one rebuild runs at a time. New pushes during a running rebuild wait their turn rather than cancelling, to avoid burning Vertex API quota on thrash.
-
-## Debugging a failed run
-
-1. Open the failed run in the Actions tab
-2. Expand the failing step
-3. The most common failures:
-   - **Auth error** → check that `GCP_SERVICE_ACCOUNT_JSON_BASE64` is set and decodes to a valid service account JSON
-   - **Vertex quota exceeded** → check the project's `aiplatform.googleapis.com` quota in Cloud Console
-   - **No chunks found** → check that the `docs/**` paths contain `.md` or `.txt` files
-   - **Push rejected** → check that the `github-actions[bot]` user (or the workflow's `GITHUB_TOKEN`) has write access to main; branch protection rules may need updating
-
-## Manual rebuild
-
-If you need to force a rebuild (e.g., after upgrading the embedding model), use the Actions tab → "rebuild-rag-embeddings" → "Run workflow". This bypasses the path filter and always runs.
+Run `npm run build`, `npm run test:rag`, `npm run test:chatbot` and `npm run eval:retrieval -- --lexical` for local verification. The ingestion fixtures exercise create, edit, delete, reuse, retry, transaction failure, stale publication and mismatched deployment recovery with local Postgres/pgvector and deterministic vectors.

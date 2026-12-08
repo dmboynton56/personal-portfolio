@@ -14,7 +14,7 @@ export function ProjectChat({ scope }: ProjectChatProps) {
   const copy = getScopeUICopy(scope)
 
   return (
-    <section className="space-y-4 rounded-xl border border-border bg-card p-4 md:p-6">
+    <div className="rounded-xl border border-border bg-card p-4 md:p-6">
       <ChatPanel
         scope={scope}
         variant="inline"
@@ -24,6 +24,6 @@ export function ProjectChat({ scope }: ProjectChatProps) {
         placeholder={copy.placeholder}
         showHeader
       />
-    </section>
+    </div>
   )
 }

@@ -223,52 +223,35 @@ body {
 
 @layer base {
   :root {
-    /* Base colors - Light theme with warm beige */
-    --background: 40 33% 96%; /* Warm beige base */
-    --background-alt: 40 30% 93%; /* Slightly darker alternate */
-    --background-emphasis: 40 35% 98%; /* Lighter for emphasis */
-    --foreground: 40 10% 10%; /* Soft black for text */
-    
-    /* Card and overlay colors */
-    --card: 40 35% 98%;
-    --card-foreground: 40 10% 10%;
-    --popover: 40 35% 98%;
-    --popover-foreground: 40 10% 10%;
-    
-    /* UI element colors */
-    --primary: 40 40% 20%;
-    --primary-foreground: 40 33% 96%;
-    --secondary: 40 20% 90%;
-    --secondary-foreground: 40 40% 20%;
-    --muted: 40 20% 90%;
-    --muted-foreground: 40 10% 40%;
-    --accent: 40 20% 90%;
-    --accent-foreground: 40 40% 20%;
-    
-    /* Container specific accent - darker in light mode */
-    --accent-container: 40 30% 50%;
-    
-    /* Footer specific colors - always dark */
-    --footer: 40 20% 15%;
-    --footer-foreground: 40 20% 90%;
-    
-    /* Utility colors */
-    --destructive: 0 84.2% 60.2%;
+    --background: 210 20% 98%;
+    --background-alt: 214 18% 94%;
+    --background-emphasis: 0 0% 100%;
+    --foreground: 222 24% 12%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 222 24% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 24% 12%;
+
+    --primary: 222 29% 19%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 216 19% 91%;
+    --secondary-foreground: 222 29% 19%;
+    --muted: 216 19% 91%;
+    --muted-foreground: 218 14% 38%;
+    --accent: 216 19% 91%;
+    --accent-foreground: 222 29% 19%;
+    --accent-container: 218 15% 52%;
+
+    --footer: 225 17% 15%;
+    --footer-foreground: 214 18% 94%;
+
+    --destructive: 0 72% 42%;
     --destructive-foreground: 0 0% 98%;
-    --border: 40 20% 85%;
-    --input: 40 20% 85%;
-    --ring: 40 40% 20%;
+    --border: 216 16% 82%;
+    --input: 216 16% 65%;
+    --ring: 218 43% 36%;
     --radius: 0.5rem;
-    
-    /* Aurora variables */
-    --white: #ffffff;
-    --black: #000000;
-    --transparent: transparent;
-    --blue-300: #93c5fd;
-    --blue-400: #60a5fa;
-    --blue-500: #3b82f6;
-    --indigo-300: #a5b4fc;
-    --violet-200: #ddd6fe;
   }
 
   .dark {
@@ -319,8 +302,17 @@ body {
   }
 }
 
+/* Keep fragment targets clear of the fixed site header. */
+main [id] {
+  scroll-margin-top: 5rem;
+}
+
+body:has(dialog:modal) {
+  overflow: hidden;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .aurora-effect::after {
-    animation: none !important;
+  .shine-border::before {
+    animation: none;
   }
 }

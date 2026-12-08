@@ -1,5 +1,4 @@
 'use client'
-
 import React, { useEffect, useMemo, useState } from 'react'
 import { ProjectLayout } from '@/components/ProjectLayout'
 import { ProjectChat } from '@/components/chat/ProjectChat'
@@ -282,31 +281,20 @@ export default function LlmAdvisorPage() {
   return (
     <ProjectLayout
       title="LLM Advisor"
-      description="Paper-trading ops dashboard with live decision ledger, win-rate tracking, and LLM veto logs (OpenAI gpt-5.4-nano). LLM adds context and adjusts thresholds; rules keep control. Alpaca paper account, Supabase telemetry, real-time heartbeat monitoring."
+      description="A paper-trading system with a dashboard for trade decisions, win rate, and LLM vetoes. OpenAI gpt-5.4-nano adjusts thresholds, while the execution engine enforces risk limits and routes simulated orders through Alpaca."
       tags={['Python', 'OpenAI API', 'Alpaca', 'Pandas', 'Backtesting']}
       repoUrl="https://github.com/dmboynton56/llm-advisor"
       liveUrl="https://llm-advisor.drewboynton.com"
       liveUrlLabel="Ops Dashboard"
-      belowHero={
-        <section className="space-y-6">
-          <h2 className="text-3xl font-bold">Ask the Data</h2>
-          <p className="text-lg text-muted-foreground">
-            This assistant answers from LLM Advisor documentation and Supabase telemetry. Ask about run health,
-            risk controls, signal flow, or how live metrics relate to the write-ups on this page.
-          </p>
-          <ProjectChat scope="llm-advisor" />
-        </section>
-      }
+      belowHero={<ProjectChat scope="llm-advisor" />}
       heroImage={
-        <div className="flex flex-col items-center justify-center h-full w-full text-zinc-500 bg-zinc-900/50">
-          <Bot className="w-24 h-24 mb-4 text-emerald-500" />
-          <div className="font-mono text-sm bg-black/50 px-3 py-1 rounded">
-            <span className="text-emerald-500">USER:</span> Analyze SPY sentiment
-          </div>
-          <div className="font-mono text-sm bg-black/50 px-3 py-1 rounded mt-2">
-            <span className="text-blue-500">AGENT:</span> Volatility high. Reducing position size.
-          </div>
-        </div>
+        <Image
+          src="/images/projects/llm-advisor/dashboard-screenshot.png"
+          alt="LLM Advisor paper-trading dashboard"
+          fill
+          sizes="(max-width: 1023px) 100vw, 50vw"
+          className="object-contain"
+        />
       }
     >
       <section className="space-y-6">
@@ -315,7 +303,7 @@ export default function LlmAdvisorPage() {
           <div className="bg-card border border-border p-6 rounded-xl space-y-4">
             <div className="flex items-center gap-3">
               <Brain className="w-6 h-6 text-purple-500" />
-              <h3 className="text-xl font-semibold">1. LLM Context Layer</h3>
+              <h3 className="text-xl font-semibold">LLM Context Layer</h3>
             </div>
             <p className="text-muted-foreground">
               OpenAI gpt-5.4-nano runs market analysis periodically (every 15 minutes by default) and returns threshold multipliers 
@@ -326,7 +314,7 @@ export default function LlmAdvisorPage() {
           <div className="bg-card border border-border p-6 rounded-xl space-y-4">
             <div className="flex items-center gap-3">
               <Terminal className="w-6 h-6 text-emerald-500" />
-              <h3 className="text-xl font-semibold">2. Rule-Bound Execution</h3>
+              <h3 className="text-xl font-semibold">Rule-Bound Execution</h3>
             </div>
             <p className="text-muted-foreground">
               The execution engine computes rolling mu/sigma/z-score states and evaluates MR/TC setups
@@ -343,13 +331,13 @@ export default function LlmAdvisorPage() {
           <p className="text-muted-foreground mb-4">
             Paper equity, win rate, trade breakdowns by symbol/setup, decision ledger with LLM vetoes,
             and execution funnel (signals → validation → orders) live at the standalone ops dashboard.
-            Heartbeat monitoring shows real-time agent health and telemetry freshness.
+            Heartbeat monitoring shows when the agent last reported its health.
           </p>
           <Link
             href="https://llm-advisor.drewboynton.com"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-5 py-2.5 font-semibold text-white transition-colors hover:bg-emerald-400"
+            className="inline-flex items-center gap-2 rounded-lg min-h-11 bg-emerald-800 px-5 py-2.5 font-semibold text-white transition-colors hover:bg-emerald-900"
           >
             Open the live ops dashboard
             <ArrowUpRight className="h-4 w-4" />
@@ -382,32 +370,32 @@ export default function LlmAdvisorPage() {
             </div>
           )}
           {loadError && (
-            <div className="text-red-400">Telemetry load warning: {loadError}</div>
+            <div className="text-red-700 dark:text-red-300">Telemetry load warning: {loadError}</div>
           )}
           {isLoading && !metricsData && (
             <div>Loading telemetry...</div>
           )}
         </div>
         {metricsData?.source === 'empty' && (
-          <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-200">
+          <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200">
             No telemetry is available yet. This panel will populate after the next successful end-of-day aggregate.
           </div>
         )}
         {metricsData?.source === 'degraded' && (
-          <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-4 text-sm text-red-200">
+          <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-4 text-sm text-red-800 dark:text-red-200">
             Telemetry provider is currently degraded. Data may be stale or incomplete until upstream reads recover.
           </div>
         )}
         <div className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
           <div className="grid gap-2 md:grid-cols-2">
             <div>
-              Coverage window: <span className="text-foreground">{metricsData?.coverage.daysInSample ?? 0} run day(s)</span>
+              Coverage window: <span className="text-foreground">{metricsData?.coverage.daysInSample ?? 'N/A'} run day(s)</span>
             </div>
             <div>
-              Trades indexed: <span className="text-foreground">{metricsData?.coverage.tradeCount ?? 0}</span>
+              Trades indexed: <span className="text-foreground">{metricsData?.coverage.tradeCount ?? 'N/A'}</span>
             </div>
             <div>
-              Order events indexed: <span className="text-foreground">{metricsData?.coverage.orderEventCount ?? 0}</span>
+              Order events indexed: <span className="text-foreground">{metricsData?.coverage.orderEventCount ?? 'N/A'}</span>
             </div>
             <div>
               Runtime loops seen: <span className="text-foreground">{metricsData?.heartbeat.loopCount ?? 'N/A'}</span>
@@ -449,7 +437,7 @@ export default function LlmAdvisorPage() {
               <Activity className="w-4 h-4" />
               <span className="text-sm">Recent Trades</span>
             </div>
-            <p className="text-2xl font-bold">{metricsData?.trades.recentCount7d ?? 0}</p>
+            <p className="text-2xl font-bold">{metricsData?.trades.recentCount7d ?? 'N/A'}</p>
             <p className="text-xs text-muted-foreground">Count in last 7 days of sample window.</p>
           </div>
           <div className="bg-card border border-border rounded-xl p-5 space-y-2">
@@ -459,7 +447,7 @@ export default function LlmAdvisorPage() {
             </div>
             <p className="text-2xl font-bold">{formatPercent(metricsData?.trades.successRate ?? null)}</p>
             <p className="text-xs text-muted-foreground">
-              {metricsData?.coverage.tradeCount ?? 0} trades available.
+              {metricsData?.coverage.tradeCount ?? 'N/A'} trades available.
             </p>
           </div>
           <div className="bg-card border border-border rounded-xl p-5 space-y-2">
@@ -521,9 +509,9 @@ export default function LlmAdvisorPage() {
                   <div
                     className={
                       trade.outcome === 'win'
-                        ? 'text-emerald-400'
+                        ? 'text-emerald-800 dark:text-emerald-300'
                         : trade.outcome === 'loss'
-                          ? 'text-red-400'
+                          ? 'text-red-700 dark:text-red-300'
                           : 'text-muted-foreground'
                     }
                   >
@@ -609,12 +597,9 @@ export default function LlmAdvisorPage() {
         </p>
         <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden text-sm">
           <div className="bg-zinc-950 px-4 py-2 border-b border-zinc-800 flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-red-500/20 border border-red-500/50" />
-            <div className="w-3 h-3 rounded-full bg-yellow-500/20 border border-yellow-500/50" />
-            <div className="w-3 h-3 rounded-full bg-green-500/20 border border-green-500/50" />
-            <span className="ml-2 text-zinc-500 font-mono text-xs">src/core/config.py + config/thresholds.py</span>
+            <span className="ml-2 text-zinc-400 font-mono text-xs">src/core/config.py + config/thresholds.py</span>
           </div>
-          <pre className="p-4 overflow-x-auto font-mono text-zinc-300">
+          <pre tabIndex={0} className="p-4 overflow-x-auto font-mono text-zinc-300">
             {`# Runtime defaults (overridable via env)
 max_risk_per_trade_percent = 1.0
 min_risk_reward_ratio = 1.5
@@ -633,40 +618,16 @@ atr_percentile_cap = 85.0`}
         </div>
       </section>
 
-      <section className="space-y-6">
-        <h2 className="text-3xl font-bold">Notebook Analyses</h2>
-        <p className="text-lg text-muted-foreground">
-          Week-2 notebook work is now scaffolded to publish reproducible analysis artifacts for this project.
-        </p>
-        <div className="grid md:grid-cols-2 gap-4">
-          <a href="/notebooks/trade_journal.html" className="rounded-xl border border-border bg-card p-4 hover:border-emerald-500/50 transition-colors">
-            <h3 className="font-semibold">Trade Journal</h3>
-            <p className="text-sm text-muted-foreground mt-1">Per-trade narrative context and outcomes.</p>
-          </a>
-          <a href="/notebooks/pnl_attribution.html" className="rounded-xl border border-border bg-card p-4 hover:border-emerald-500/50 transition-colors">
-            <h3 className="font-semibold">PnL Attribution</h3>
-            <p className="text-sm text-muted-foreground mt-1">P&L breakdown by symbol, regime, and exits.</p>
-          </a>
-          <a href="/notebooks/threshold_sensitivity.html" className="rounded-xl border border-border bg-card p-4 hover:border-emerald-500/50 transition-colors">
-            <h3 className="font-semibold">Threshold Sensitivity</h3>
-            <p className="text-sm text-muted-foreground mt-1">Grid search of MR/TC thresholds and risk multipliers.</p>
-          </a>
-          <a href="/notebooks/premarket_bias_evaluation.html" className="rounded-xl border border-border bg-card p-4 hover:border-emerald-500/50 transition-colors">
-            <h3 className="font-semibold">Premarket Bias Evaluation</h3>
-            <p className="text-sm text-muted-foreground mt-1">Bias hit-rate and calibration against realized direction.</p>
-          </a>
-        </div>
-      </section>
 
       <section className="space-y-6">
         <h2 className="text-3xl font-bold">Offline simulation snapshot</h2>
         <p className="text-lg text-muted-foreground">
-          Versioned JSON under{' '}
-          <code className="text-sm bg-muted px-1 rounded">public/data/llm_advisor_backtest_snapshot.json</code> —
-          reproducible headline stats for portfolio / LinkedIn, with explicit limitations (technical replay only; no LLM overlay in this batch).
+          A technical replay of historical sessions with the LLM overlay turned off.
+          The <a href="/data/llm_advisor_backtest_snapshot.json" className="underline underline-offset-2">versioned snapshot</a>{' '}
+          includes the results, settings, and commands used to reproduce the run.
         </p>
         {snapshotError && (
-          <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-200">
+          <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200">
             Snapshot unavailable: {snapshotError}
           </div>
         )}
@@ -699,14 +660,14 @@ atr_percentile_cap = 85.0`}
               <div className="flex flex-wrap gap-3 text-xs">
                 <span
                   className={
-                    snapshot.experiment.premarket_context ? 'text-emerald-400' : 'text-muted-foreground'
+                    snapshot.experiment.premarket_context ? 'text-emerald-800 dark:text-emerald-300' : 'text-muted-foreground'
                   }
                 >
                   Premarket context: {snapshot.experiment.premarket_context ? 'yes' : 'no'}
                 </span>
                 <span
                   className={
-                    snapshot.experiment.llm_periodic_overlay ? 'text-emerald-400' : 'text-muted-foreground'
+                    snapshot.experiment.llm_periodic_overlay ? 'text-emerald-800 dark:text-emerald-300' : 'text-muted-foreground'
                   }
                 >
                   LLM overlay: {snapshot.experiment.llm_periodic_overlay ? 'yes' : 'no'}
@@ -718,7 +679,7 @@ atr_percentile_cap = 85.0`}
             </div>
 
             <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-5 space-y-3">
-              <h3 className="font-semibold text-emerald-200">Copy-ready (LinkedIn)</h3>
+              <h3 className="font-semibold text-emerald-900 dark:text-emerald-200">Backtest summary</h3>
               <ul className="list-disc pl-5 space-y-2 text-sm text-muted-foreground">
                 {snapshot.linkedin_snippets.map((line, idx) => (
                   <li key={idx}>{line}</li>
@@ -727,7 +688,7 @@ atr_percentile_cap = 85.0`}
             </div>
 
             <div className="rounded-xl border border-red-500/30 bg-red-500/5 p-5 space-y-2">
-              <h3 className="font-semibold text-red-200">Read before you quote</h3>
+              <h3 className="font-semibold text-red-800 dark:text-red-200">Simulation limitations</h3>
               <ul className="list-disc pl-5 space-y-1 text-sm text-muted-foreground">
                 {snapshot.experiment.caveats.map((c, idx) => (
                   <li key={idx}>{c}</li>
@@ -751,13 +712,13 @@ atr_percentile_cap = 85.0`}
 
             <details className="rounded-xl border border-border bg-card p-4 text-sm">
               <summary className="cursor-pointer font-medium">Reproduce locally</summary>
-              <pre className="mt-3 overflow-x-auto font-mono text-xs text-muted-foreground whitespace-pre-wrap">
+              <pre tabIndex={0} className="mt-3 overflow-x-auto font-mono text-xs text-muted-foreground whitespace-pre-wrap">
                 {snapshot.experiment.commands.join('\n')}
               </pre>
               {snapshot.repository && (
                 <p className="mt-2 text-xs text-muted-foreground">
                   Repo:{' '}
-                  <a href={snapshot.repository} className="text-emerald-400 underline">
+                  <a href={snapshot.repository} className="text-emerald-800 dark:text-emerald-300 underline">
                     {snapshot.repository}
                   </a>
                 </p>

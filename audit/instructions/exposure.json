@@ -1,0 +1,129 @@
+[
+  {
+    "worker": 1,
+    "executed_model": "gpt-6.2-sol",
+    "activity_items": 15,
+    "visible_doc_lines": [
+      ".github/workflows/README.md:14",
+      ".github/workflows/README.md:3"
+    ],
+    "embedding_artifact_matched": false,
+    "explicit_full_doc_read": false
+  },
+  {
+    "worker": 2,
+    "executed_model": "gpt-6.2-sol",
+    "activity_items": 13,
+    "visible_doc_lines": [
+      ".github/workflows/README.md:14"
+    ],
+    "embedding_artifact_matched": false,
+    "explicit_full_doc_read": false
+  },
+  {
+    "worker": 3,
+    "executed_model": "gpt-6.2-sol",
+    "activity_items": 13,
+    "visible_doc_lines": [
+      "STRUCTURE.md:39",
+      "STRUCTURE.md:69",
+      "STRUCTURE.md:74",
+      "docs/project-knowledge/evidence-register.md:52",
+      "docs/project-knowledge/evidence-register.md:54",
+      "docs/project-knowledge/evidence-register.md:60",
+      "docs/project-knowledge/evidence-register.md:67",
+      "docs/project-knowledge/llm-advisor/data-sources-and-freshness.md:52",
+      "docs/project-knowledge/sports-edge/data-sources-and-freshness.md:32",
+      "docs/project-knowledge/sports-edge/metrics-and-results.md:55",
+      "docs/project-knowledge/sports-edge/metrics-and-results.md:68",
+      "docs/project-knowledge/sports-edge/sync-state.md:19",
+      "docs/project-knowledge/sports-edge/sync-state.md:30"
+    ],
+    "embedding_artifact_matched": false,
+    "explicit_full_doc_read": false
+  },
+  {
+    "worker": 4,
+    "executed_model": "gpt-6.2-sol",
+    "activity_items": 11,
+    "visible_doc_lines": [
+      ".github/workflows/README.md:14",
+      ".github/workflows/README.md:3"
+    ],
+    "embedding_artifact_matched": false,
+    "explicit_full_doc_read": false
+  },
+  {
+    "worker": 5,
+    "executed_model": "gpt-6.2-sol",
+    "activity_items": 15,
+    "visible_doc_lines": [
+      ".github/workflows/README.md:1",
+      ".github/workflows/README.md:14",
+      ".github/workflows/README.md:15",
+      ".github/workflows/README.md:3",
+      ".github/workflows/README.md:65",
+      ".github/workflows/README.md:7",
+      ".github/workflows/README.md:70",
+      ".github/workflows/README.md:9"
+    ],
+    "embedding_artifact_matched": false,
+    "explicit_full_doc_read": false
+  },
+  {
+    "worker": 6,
+    "executed_model": "gpt-6.2-sol",
+    "activity_items": 13,
+    "visible_doc_lines": [],
+    "embedding_artifact_matched": false,
+    "explicit_full_doc_read": false
+  },
+  {
+    "worker": 7,
+    "executed_model": "gpt-6.2-sol",
+    "activity_items": 10,
+    "visible_doc_lines": [
+      "docs/project-knowledge/evidence-register.md:52",
+      "docs/project-knowledge/evidence-register.md:54",
+      "docs/project-knowledge/evidence-register.md:60",
+      "docs/project-knowledge/evidence-register.md:67",
+      "docs/project-knowledge/llm-advisor/data-sources-and-freshness.md:52",
+      "docs/project-knowledge/sports-edge/data-sources-and-freshness.md:32",
+      "docs/project-knowledge/sports-edge/metrics-and-results.md:55",
+      "docs/project-knowledge/sports-edge/metrics-and-results.md:68",
+      "docs/project-knowledge/sports-edge/sync-state.md:19",
+      "docs/project-knowledge/sports-edge/sync-state.md:30"
+    ],
+    "embedding_artifact_matched": true,
+    "explicit_full_doc_read": false
+  },
+  {
+    "worker": 8,
+    "executed_model": "gpt-6.2-sol",
+    "activity_items": 15,
+    "visible_doc_lines": [
+      ".github/workflows/README.md:14",
+      ".github/workflows/README.md:15",
+      ".github/workflows/README.md:3",
+      "docs/project-knowledge/maintenance-checklist.md:42"
+    ],
+    "embedding_artifact_matched": true,
+    "explicit_full_doc_read": false
+  },
+  {
+    "worker": 9,
+    "executed_model": "gpt-6.2-sol",
+    "activity_items": 14,
+    "visible_doc_lines": [
+      ".github/workflows/README.md:14",
+      ".github/workflows/README.md:15",
+      ".github/workflows/README.md:3",
+      "STRUCTURE.md:39",
+      "STRUCTURE.md:69",
+      "STRUCTURE.md:70",
+      "STRUCTURE.md:74"
+    ],
+    "embedding_artifact_matched": false,
+    "explicit_full_doc_read": false
+  }
+]
