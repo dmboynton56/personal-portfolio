@@ -49,7 +49,7 @@ Each line item is tagged as:
 | observed | Performance history export | `web/public/data/performance_history.json` | `sports-edge/web/public/data/performance_history.json` | Cross-league model versions and sample sizes. |
 
 <!-- BEGIN SYNC:sports-edge-derived -->
-| derived | Performance history generatedAt | 2026-12-02T12:38:17.975797+00:00 | sports-edge/web/public/data/performance_history.json | Synced 2026-12-02. |
+| derived | Performance history generatedAt | 2026-12-09T00:56:55.631409+00:00 | sports-edge/web/public/data/performance_history.json | Synced 2026-12-09. |
 | derived | Latest PGA meta artifact | world_wide_technology_championship_2026_predictions.meta.json | sports-edge/data-core/notebooks/cache/world_wide_technology_championship_2026_predictions.meta.json | 50000 sims, 120 players, as-of 2026-11-05. |
 | derived | Current PGA dashboard event | The RSM Classic (completed) | sports-edge/web/public/data/pga_tournaments/current.json | generatedAt 2026-11-24T22:54:11.049743+00:00. |
 <!-- END SYNC:sports-edge-derived -->
