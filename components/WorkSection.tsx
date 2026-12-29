@@ -10,6 +10,7 @@ import '@/styles/device-frames.css'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ProjectActionButtons } from '@/components/ProjectActionButtons'
+import type { PlayerPrediction } from './NBAHofDisplay'
 import { useVisibleProjects } from '@/hooks/useVisibleProjects'
 
 const ProjectCarousel = dynamic(
@@ -61,35 +62,6 @@ interface Project {
   liveUrl?: string
   liveUrlLabel?: string
   cardOnly?: boolean
-}
-
-interface PlayerPrediction {
-  player: string
-  hofProbability: number
-  confidence: 'Very High' | 'High' | 'Medium' | 'Low' | 'Very Low'
-  keyStats: {
-    allStarSelections: number
-    careerPoints: number
-    careerRebounds: number
-    careerAssists: number
-    careerBlocks: number
-    seasons: number
-    peakVORP: number
-    peakPER: number
-    peakBPM: number
-    peakWinShares: number
-    careerVORP: number
-    careerWinShares: number
-    allNBATeams: number
-    firstTeamAllNBA: number
-    allDefenseTeams: number
-    mvpAwards: number
-    dpoyAwards: number
-  }
-  lastSeason: number
-  isActive: boolean
-  isHOF: boolean
-  reasoning: string[]
 }
 
 const projects: Project[] = [

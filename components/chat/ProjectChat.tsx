@@ -4,7 +4,7 @@ import { ChatPanel } from '@/components/chat/ChatPanel'
 import { getScopeUICopy } from '@/components/chat/scope-copy'
 import type { ChatScope } from '@/lib/chatbot/types'
 
-export type ProjectChatScope = Exclude<ChatScope, 'default'>
+type ProjectChatScope = Exclude<ChatScope, 'default'>
 
 type ProjectChatProps = {
   scope: ProjectChatScope

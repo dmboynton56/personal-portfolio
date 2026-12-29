@@ -1,6 +1,6 @@
 import type { ChatScope } from '@/lib/chatbot/types'
 
-export type ScopeUICopy = {
+type ScopeUICopy = {
   title: string
   subtitle: string
   welcomeMessage: string

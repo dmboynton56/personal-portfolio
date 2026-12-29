@@ -36,7 +36,7 @@ const citationLabels: Record<Citation['type'], string> = {
   model: 'Model',
 }
 
-export type ChatPanelProps = {
+type ChatPanelProps = {
   scope: ChatScope
   welcomeMessage: string
   title: string
@@ -47,8 +47,6 @@ export type ChatPanelProps = {
   showHeader?: boolean
   /** Called when the user sends a message or clicks a starter prompt (expand compact → expanded). */
   onExpand?: () => void
-  /** Override scroll region classes (e.g. fixed max-height for inline). */
-  messagesMaxHeightClass?: string
 }
 
 const markdownComponents = {
@@ -98,7 +96,6 @@ export function ChatPanel({
   variant,
   showHeader = true,
   onExpand,
-  messagesMaxHeightClass,
 }: ChatPanelProps) {
   const starterPrompts = CHAT_SCOPES[scope].starterPrompts
   const [messages, setMessages] = useState<Message[]>([
@@ -118,10 +115,9 @@ export function ChatPanel({
   const hasConversation = messages.length > 1
 
   const scrollAreaClasses =
-    messagesMaxHeightClass ??
-    (variant === 'floating'
+    variant === 'floating'
       ? 'min-h-0 flex-1 overflow-y-auto'
-      : 'max-h-[440px] overflow-y-auto')
+      : 'max-h-[440px] overflow-y-auto'
 
   useEffect(() => {
     const list = messageListRef.current

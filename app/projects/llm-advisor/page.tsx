@@ -1,5 +1,5 @@
 'use client'
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { ProjectLayout } from '@/components/ProjectLayout'
 import { ProjectChat } from '@/components/chat/ProjectChat'
 import Image from 'next/image'
@@ -13,8 +13,7 @@ import {
   Clock3,
   Gauge,
   Shield,
-  Terminal,
-  TrendingUp
+  Terminal
 } from 'lucide-react'
 import { ApiEnvelope, ApiMeta } from '@/lib/freshness'
 
@@ -249,34 +248,6 @@ export default function LlmAdvisorPage() {
       cancelled = true
     }
   }, [])
-
-  const topMetrics = useMemo(
-    () =>
-      [
-        {
-          label: 'Last Feed Update',
-          value: formatAge(metricsData?.heartbeat.ageSeconds ?? null),
-          iconName: 'clock'
-        },
-        {
-          label: 'P/L (7d)',
-          value: formatCurrency(metricsData?.pnl.change7d ?? null),
-          iconName: 'trendingUp',
-          trend: (metricsData?.pnl.change7d ?? 0) > 0 ? 'up' : (metricsData?.pnl.change7d ?? 0) < 0 ? 'down' : 'neutral'
-        },
-        {
-          label: 'Success Rate',
-          value: formatPercent(metricsData?.trades.successRate ?? null),
-          iconName: 'gauge'
-        },
-        {
-          label: 'Signals Seen',
-          value: String(metricsData?.execution?.signalCount ?? 0),
-          iconName: 'activity'
-        }
-      ] as const,
-    [metricsData]
-  )
 
   return (
     <ProjectLayout
