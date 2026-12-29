@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useEffect, useState, useCallback } from 'react'
+import { useRef, useEffect, useState, useCallback, useMemo } from 'react'
 import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -239,6 +239,14 @@ const orderedProjects = [...flagshipProjects, ...additionalProjects]
 
 export function WorkSection() {
   const { visibleProjectIds, observeProjectEl } = useVisibleProjects()
+  // Reattaching a ref would trigger a new initial intersection on every render.
+  const projectRefs = useMemo(() => {
+    const refs = new Map<string, React.RefCallback<HTMLElement>>()
+    for (const { id } of orderedProjects) {
+      refs.set(id, (el) => observeProjectEl(id, el))
+    }
+    return refs
+  }, [observeProjectEl])
   const [selectedProject, setSelectedProject] = useState<Project | null>(null)
 
   const [nbaInput, setNbaInput] = useState('')
@@ -403,7 +411,7 @@ export function WorkSection() {
                 key={project.id}
                 id={project.id}
                 data-rag-card={project.id}
-                ref={(el) => observeProjectEl(project.id, el)}
+                ref={projectRefs.get(project.id)}
                 className="py-10 md:py-14"
               >
                 <div className="grid min-w-0 grid-cols-1 gap-6">
