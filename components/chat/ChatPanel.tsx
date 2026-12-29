@@ -7,7 +7,7 @@ import {
   useState,
 } from 'react'
 import { Loader2, Send } from 'lucide-react'
-import ReactMarkdown from 'react-markdown'
+import type ReactMarkdown from 'react-markdown'
 
 import { enrichMarkdownLinks } from '@/lib/chat/markdown-links'
 import { Button } from '@/components/ui/button'
@@ -49,10 +49,12 @@ type ChatPanelProps = {
   onExpand?: () => void
 }
 
+function ChatParagraph({ children }: { children?: React.ReactNode }) {
+  return <p className="mb-2 last:mb-0 leading-relaxed">{children}</p>
+}
+
 const markdownComponents = {
-  p: ({ children }: { children?: React.ReactNode }) => (
-    <p className="mb-2 last:mb-0 leading-relaxed">{children}</p>
-  ),
+  p: ChatParagraph,
   ul: ({ children }: { children?: React.ReactNode }) => (
     <ul className="mb-2 list-disc pl-4">{children}</ul>
   ),
@@ -98,7 +100,8 @@ export function ChatPanel({
   onExpand,
 }: ChatPanelProps) {
   const starterPrompts = CHAT_SCOPES[scope].starterPrompts
-  const [messages, setMessages] = useState<Message[]>([
+  const [Markdown, setMarkdown] = useState<typeof ReactMarkdown | null>(null)
+  const [messages, setMessages] = useState<Message[]>(() => [
     {
       id: createId(),
       role: 'assistant',
@@ -122,7 +125,7 @@ export function ChatPanel({
   useEffect(() => {
     const list = messageListRef.current
     if (hasConversation && list) list.scrollTop = list.scrollHeight
-  }, [hasConversation, messages, isLoading])
+  }, [hasConversation, messages, isLoading, Markdown])
 
   const submitMessage = async (rawMessage: string) => {
     const message = rawMessage.trim()
@@ -142,6 +145,15 @@ export function ChatPanel({
     setInput('')
     setError(null)
     setIsLoading(true)
+
+    // Greetings are plain text. Load formatting alongside the first chat request.
+    if (!Markdown) {
+      void import('react-markdown')
+        .then(({ default: renderer }) => setMarkdown(() => renderer))
+        .catch(() => {
+          // Keep replies readable as text if the chunk fails to load.
+        })
+    }
 
     try {
       const history = nextMessages.slice(-8).map((entry) => ({
@@ -247,12 +259,14 @@ export function ChatPanel({
                   : 'whitespace-pre-wrap break-words leading-relaxed'
               }
             >
-              {message.role === 'assistant' ? (
-                <ReactMarkdown components={markdownComponents}>
-                  {enrichMarkdownLinks(message.content)}
-                </ReactMarkdown>
-              ) : (
+              {message.role === 'user' ? (
                 message.content
+              ) : Markdown ? (
+                <Markdown components={markdownComponents}>
+                  {enrichMarkdownLinks(message.content)}
+                </Markdown>
+              ) : (
+                <ChatParagraph>{message.content}</ChatParagraph>
               )}
             </div>
             {message.role === 'assistant' &&
