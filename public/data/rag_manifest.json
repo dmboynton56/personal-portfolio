@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "digest": "ec17198e00e1130c8bc4a4ee0adb26d96cfa405811b13088dc7b7625cea29cf0",
+  "digest": "9ebbc54ec8e7caea69eb90a7bfd916b336c49980e7b1f906b6b2a3fda4978a6e",
   "chunks": [
     {
       "id": "docs/data-dictionary.txt#0.0",
@@ -3442,8 +3442,8 @@
         "default",
         "sports-edge"
       ],
-      "content": "## Sync metadata\n\n- **Upstream trigger:** performance-history-refresh\n- **Upstream run id:** 51161989206\n- **Performance history generatedAt:** 2026-12-22T20:32:55.596732+00:00",
-      "contentHash": "c94347fe98dbcfd625e0be5259f866fb7d7f2ab654e3b01956cf60261789186c"
+      "content": "## Sync metadata\n\n- **Upstream trigger:** performance-history-refresh\n- **Upstream run id:** 52617187681\n- **Performance history generatedAt:** 2026-12-29T21:30:20.188300+00:00",
+      "contentHash": "bbf26b154526881fb2805bf6c32c18ae18f4fa5d6d1011390223ff52739fb851"
     },
     {
       "id": "docs/project-knowledge/sports-edge/sync-state.md#1.0",
