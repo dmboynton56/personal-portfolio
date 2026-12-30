@@ -18,7 +18,8 @@
     "eval:retrieval": "node scripts/eval-retrieval.cjs",
     "sync:rag-index": "node scripts/sync-rag-index.mjs",
     "postbuild": "npm run build:rag-manifest",
-    "test:rag": "node --test scripts/test-rag.mjs"
+    "test:rag": "node --test scripts/test-rag.mjs",
+    "eval:history": "node --test scripts/history/*.test.cjs"
   },
   "dependencies": {
     "@google-cloud/bigquery": "^8.1.1",
@@ -54,6 +55,7 @@
     "@types/react-dom": "^18",
     "eslint": "^8.57.1",
     "eslint-config-next": "^14.2.35",
+    "js-yaml": "4.3.0",
     "node-html-parser": "7.0.1",
     "pdfjs-dist": "4.10.38",
     "postcss": "^8",

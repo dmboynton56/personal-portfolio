@@ -27,7 +27,9 @@
 | `SUPABASE_URL` | optional | Enables Supabase serving freshness rows in sync-state.md |
 | `SUPABASE_SERVICE_ROLE_KEY` | optional | Same as above |
 
-Upstream GitHub fetches use public raw URLs and need no token.
+The PGA cache listing uses the built-in Actions token to avoid the shared
+anonymous GitHub API quota. Local runs can omit `GITHUB_TOKEN`. Raw files
+and metadata downloads stay anonymous.
 
 ## Upstream trigger (sports-edge repo)
 
