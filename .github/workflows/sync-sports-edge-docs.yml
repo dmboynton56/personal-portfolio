@@ -48,6 +48,7 @@ jobs:
       - name: Sync Sports Edge docs
         run: npm run sync:sports-edge-docs
         env:
+          GITHUB_TOKEN: ${{ github.token }}
           SYNC_SOURCE: ${{ github.event.client_payload.source || 'cron' }}
           SYNC_RUN_ID: ${{ github.event.client_payload.run_id || github.run_id }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}

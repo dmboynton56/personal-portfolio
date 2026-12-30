@@ -13,3 +13,4 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: node scripts/check-repository-contracts.mjs
+      - run: npm run eval:history

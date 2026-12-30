@@ -29,9 +29,14 @@ const PATHS = {
   fallbackMetrics: path.join(root, 'public/data/project_metrics_fallback.json'),
 }
 
-async function fetchJson(url, label) {
+async function fetchJson(url, label, token) {
   const res = await fetch(url, {
-    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'personal-portfolio-sync' },
+    headers: {
+      Accept: 'application/vnd.github+json',
+      'User-Agent': 'personal-portfolio-sync',
+      ...(token && { Authorization: `Bearer ${token}` }),
+    },
+    redirect: token ? 'error' : 'follow',
   })
   if (!res.ok) {
     throw new Error(`Failed to fetch ${label} (${url}): ${res.status} ${res.statusText}`)
@@ -40,7 +45,8 @@ async function fetchJson(url, label) {
 }
 
 async function fetchLatestPgaMeta() {
-  const listing = await fetchJson(UPSTREAM.cacheListing, 'PGA cache listing')
+  // Use authenticated quota only for the fixed API URL, never for download URLs.
+  const listing = await fetchJson(UPSTREAM.cacheListing, 'PGA cache listing', process.env.GITHUB_TOKEN)
   const metaFiles = listing
     .filter(
       (entry) =>
