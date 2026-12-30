@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useEffect, useState, useCallback } from 'react'
+import { useRef, useEffect, useState, useCallback, useMemo } from 'react'
 import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -10,6 +10,7 @@ import '@/styles/device-frames.css'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ProjectActionButtons } from '@/components/ProjectActionButtons'
+import type { PlayerPrediction } from './NBAHofDisplay'
 import { useVisibleProjects } from '@/hooks/useVisibleProjects'
 
 const ProjectCarousel = dynamic(
@@ -61,35 +62,6 @@ interface Project {
   liveUrl?: string
   liveUrlLabel?: string
   cardOnly?: boolean
-}
-
-interface PlayerPrediction {
-  player: string
-  hofProbability: number
-  confidence: 'Very High' | 'High' | 'Medium' | 'Low' | 'Very Low'
-  keyStats: {
-    allStarSelections: number
-    careerPoints: number
-    careerRebounds: number
-    careerAssists: number
-    careerBlocks: number
-    seasons: number
-    peakVORP: number
-    peakPER: number
-    peakBPM: number
-    peakWinShares: number
-    careerVORP: number
-    careerWinShares: number
-    allNBATeams: number
-    firstTeamAllNBA: number
-    allDefenseTeams: number
-    mvpAwards: number
-    dpoyAwards: number
-  }
-  lastSeason: number
-  isActive: boolean
-  isHOF: boolean
-  reasoning: string[]
 }
 
 const projects: Project[] = [
@@ -267,6 +239,14 @@ const orderedProjects = [...flagshipProjects, ...additionalProjects]
 
 export function WorkSection() {
   const { visibleProjectIds, observeProjectEl } = useVisibleProjects()
+  // Reattaching a ref would trigger a new initial intersection on every render.
+  const projectRefs = useMemo(() => {
+    const refs = new Map<string, React.RefCallback<HTMLElement>>()
+    for (const { id } of orderedProjects) {
+      refs.set(id, (el) => observeProjectEl(id, el))
+    }
+    return refs
+  }, [observeProjectEl])
   const [selectedProject, setSelectedProject] = useState<Project | null>(null)
 
   const [nbaInput, setNbaInput] = useState('')
@@ -431,7 +411,7 @@ export function WorkSection() {
                 key={project.id}
                 id={project.id}
                 data-rag-card={project.id}
-                ref={(el) => observeProjectEl(project.id, el)}
+                ref={projectRefs.get(project.id)}
                 className="py-10 md:py-14"
               >
                 <div className="grid min-w-0 grid-cols-1 gap-6">

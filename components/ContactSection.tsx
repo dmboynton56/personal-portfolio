@@ -1,4 +1,3 @@
-import { Button } from "@/components/ui/button"
 import Image from 'next/image'
 import { Logo } from './Logo'
 
@@ -17,7 +16,7 @@ export function ContactSection() {
             />
           </div>
           <h2 className="text-4xl md:text-6xl lg:text-7xl text-footer-foreground font-light">
-            Let's work<br />together
+            Let&apos;s work<br />together
           </h2>
         </div>
 

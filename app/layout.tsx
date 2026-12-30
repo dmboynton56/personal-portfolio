@@ -1,8 +1,7 @@
-// app/layout.tsx
 import type { Metadata } from 'next'
 import { Inter } from 'next/font/google'
 import './globals.css'
-import { ThemeProvider } from '@/components/ThemeProvider'
+import { ThemeProvider } from 'next-themes'
 import { Analytics } from '@vercel/analytics/react'
 import { SpeedInsights } from '@vercel/speed-insights/next'
 
@@ -63,9 +62,7 @@ export default function RootLayout({
             }),
           }}
         />
-        {/* Optional but nice for branding */}
         <meta name="theme-color" content="#000000" />
-        {/* Optional canonical link */}
         <link rel="canonical" href="https://www.drewboynton.com/" />
       </head>
       <body className={`${inter.variable} font-sans antialiased bg-background text-foreground`}>

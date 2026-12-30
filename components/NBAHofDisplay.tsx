@@ -2,7 +2,7 @@
 
 import { Trophy, Award, Star, TrendingUp, TrendingDown, BarChart3 } from 'lucide-react'
 
-interface PlayerPrediction {
+export interface PlayerPrediction {
   player: string
   hofProbability: number
   confidence: 'Very High' | 'High' | 'Medium' | 'Low' | 'Very Low'
@@ -108,7 +108,7 @@ export function NBAHofDisplay({ prediction, isLoading, searchQuery, noResults }:
           </div>
           <p className="text-lg text-muted-foreground">Analyzing career data...</p>
           {searchQuery && (
-            <p className="text-sm text-muted-foreground">Searching for "{searchQuery}"</p>
+            <p className="text-sm text-muted-foreground">Searching for &quot;{searchQuery}&quot;</p>
           )}
         </div>
       </div>
@@ -123,7 +123,7 @@ export function NBAHofDisplay({ prediction, isLoading, searchQuery, noResults }:
           <div className="text-4xl">🔍</div>
           <h3 className="text-xl font-semibold text-foreground">Player Not Found</h3>
           <p className="text-muted-foreground max-w-md">
-            Couldn't find "{searchQuery}" in our database of 5,250+ players.
+            Couldn&apos;t find &quot;{searchQuery}&quot; in our database of 5,250+ players.
           </p>
           <div className="text-sm text-muted-foreground">
             <p>Try these popular players:</p>
